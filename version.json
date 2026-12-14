@@ -1,6 +1,6 @@
 {
-  "build": 9,
+  "build": 10,
   "file": "BattleSandbox.zip",
-  "notes": "Direct control of any troop or tank (first person / gunner), Ctrl+Z / Ctrl+Y undo-redo, right-click precise delete, troops collide with trees and fallen trunks, shorter ranges",
-  "version": "1.9.0"
+  "notes": "HE tank rounds, fiery explosions, 14 new troops (RPG-7, shotguns, rifles, SMGs, grenadier, M32, bomber, Slugger), T-90M, Leopard 2A7, Leopard 1A5, T-72B3, Humvee, tank suspension physics, HQ water, voxel gore option, UI click",
+  "version": "1.10.0"
 }
