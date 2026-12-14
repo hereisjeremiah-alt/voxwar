@@ -1,6 +1,6 @@
 {
-  "build": 10,
+  "build": 11,
   "file": "BattleSandbox.zip",
-  "notes": "HE tank rounds, fiery explosions, 14 new troops (RPG-7, shotguns, rifles, SMGs, grenadier, M32, bomber, Slugger), T-90M, Leopard 2A7, Leopard 1A5, T-72B3, Humvee, tank suspension physics, HQ water, voxel gore option, UI click",
-  "version": "1.10.0"
+  "notes": "Destructible buildings (apartments, concrete tower, houses, sheds), military base (bunker, guard towers, barracks, HESCO, sandbags, barriers, hedgehogs, tents), walkable stairs/floors, fixed floating tank parts, trees fall into craters",
+  "version": "1.11.0"
 }
