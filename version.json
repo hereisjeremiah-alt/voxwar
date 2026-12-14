@@ -1,6 +1,6 @@
 {
-  "build": 8,
+  "build": 9,
   "file": "BattleSandbox.zip",
-  "notes": "Looser small-arms accuracy (centre-mass aim), explosive tank hits that tear chunks off, tanks and turrets shatter into chunks on death",
-  "version": "1.8.0"
+  "notes": "Direct control of any troop or tank (first person / gunner), Ctrl+Z / Ctrl+Y undo-redo, right-click precise delete, troops collide with trees and fallen trunks, shorter ranges",
+  "version": "1.9.0"
 }
