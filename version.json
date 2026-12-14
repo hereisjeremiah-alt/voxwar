@@ -1,6 +1,6 @@
 {
-  "build": 13,
+  "build": 14,
   "file": "BattleSandbox.zip",
-  "notes": "Mosin-Nagant, AWM, S&W 500, Glock 17, Desert Eagle, KSG, AA-12, Mossberg 590M, M110, SVD; M2A3 Bradley (25mm + TOW) and BTR-82A (30mm)",
-  "version": "1.13.0"
+  "notes": "Physics-based vehicle driving, KTO Rosomak replaces BTR, taller tracks and a new Humvee, Teardown-style collapse with structural integrity, destructible bridges, cliffs and rock terrain, spawn pads, napalm flamethrower, soft smoke/fire effects, new engine sounds, uniform troops, tabbed settings",
+  "version": "1.14.0"
 }
