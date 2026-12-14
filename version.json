@@ -1,6 +1,6 @@
 {
-  "build": 12,
+  "build": 13,
   "file": "BattleSandbox.zip",
-  "notes": "Squad tactics: cover, leapfrogging, suppression, morale and retreats, flanking, suppressive fire, grenades to flush cover, burst fire, kneeling",
-  "version": "1.12.0"
+  "notes": "Mosin-Nagant, AWM, S&W 500, Glock 17, Desert Eagle, KSG, AA-12, Mossberg 590M, M110, SVD; M2A3 Bradley (25mm + TOW) and BTR-82A (30mm)",
+  "version": "1.13.0"
 }
