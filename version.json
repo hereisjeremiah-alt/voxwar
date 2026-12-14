@@ -1,6 +1,6 @@
 {
   "build": 8,
   "file": "BattleSandbox.zip",
-  "notes": "Turret pivot fix, irregular blast damage, crater grass cut, body limit + blood settings, armband team ID, smarter tanks",
+  "notes": "Looser small-arms accuracy (centre-mass aim), explosive tank hits that tear chunks off, tanks and turrets shatter into chunks on death",
   "version": "1.8.0"
 }
