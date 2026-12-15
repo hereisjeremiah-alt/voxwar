@@ -1,6 +1,6 @@
 {
-  "build": 20,
+  "build": 21,
   "file": "VoxWar.zip",
-  "notes": "Fixes the crash when deselecting a troop type. Big performance pass with no visual changes: greedy-meshed voxels and soldiers (per-voxel shading moved to shaders), static batching of trees/rocks/bushes, ~35% less geometry per frame and ~25% fewer draw calls, no more nav/flow-field stutters (cached + background thread), parallel remeshing and terrain rebuilds, smoke sim only where smoke is, precipitation collision only while raining/snowing, grass skipped under full snow, simulation uses all CPU cores by default.",
-  "version": "1.19.1"
+  "notes": "Night, sunrise, sunset; storm (lightning + thunder) and bright snow weather; rain/snow/wind ambience; Colour settings tab (brightness, contrast, vividness, warmth, blue/warm/green pop, auto snowy-blue look); real volumetric snow layer on ground, vehicles, trees and roofs with depth + texture settings; no more green rings around objects in snow; buildings no longer drop whole floors from small hits; floating debris falls; voxel-pixel smoke, smaller plumes; Michael Bay explosions; water blasts on the surface; no white outlines on water; vehicles climb hills at speed; rocks and fallen trees no longer stop or get ignored by vehicles; troops blocked by trunks and debris; spawning while paused works.",
+  "version": "1.20.0"
 }
