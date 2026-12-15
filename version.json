@@ -1,6 +1,6 @@
 {
-  "build": 15,
+  "build": 16,
   "file": "BattleSandbox.zip",
-  "notes": "Placeable sandbag & HESCO cover (walls, MG nest, bunker, 2-high HESCO, fighting position, Jersey barriers) plus fortifications around the map; vehicles crush through walls, buildings and cover; smarter vehicle AI (roles, standoff ranges, obstacle-aware steering, shoot-and-scoot, no friendly fire)",
-  "version": "1.15.0"
+  "notes": "Diesel engine sounds, Blender-rendered fire & smoke, see-through placement previews, plain window openings, full-screen update screen, solid vehicle collisions that smash through structures, real debris from explosions",
+  "version": "1.16.0"
 }
