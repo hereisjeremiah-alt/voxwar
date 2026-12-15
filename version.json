@@ -1,6 +1,6 @@
 {
-  "build": 17,
+  "build": 18,
   "file": "VoxWar.zip",
-  "notes": "VoxWar! Smoke and dust form real clouds lit by the scene, no engine smoke, debris gets bulldozed by vehicles, troops can be placed on building floors and stay there, new high-rise and concrete-frame buildings, tighter explosion debris, vehicles route over bridges",
-  "version": "1.17.0"
+  "notes": "Volumetric or simple clouds, weather (cloudy, fog, rain, snow with tracks), optional dynamic volumetric smoke, red laser artillery aim, debris and vehicles can kill troops, real pause, better troop pathing and spacing, brown short dirt trails, camera shake setting",
+  "version": "1.18.0"
 }
