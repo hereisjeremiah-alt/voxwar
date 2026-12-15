@@ -1,6 +1,6 @@
 {
-  "build": 26,
+  "build": 27,
   "file": "VoxWar.zip",
-  "notes": "All first-person guns remodelled in Blender from real dimensions and voxelised at 2.5 mm; every gun's sight picture ray-checked (clear view, front post where it should be). Revolver and M32 cylinders are true circles with evenly spaced rounds, turn one chamber per shot; the M32 reload opens, loads six one by one and winds the cylinder.",
-  "version": "1.23.1"
+  "notes": "First-person guns rebuilt to real proportions (AR/AK families, bolt guns, pistols); every gun now has its real action: carriers/bolts slam back per shot, lock open on empty, spent cases/shells/40mm ejected from the correct port with bounce sounds.",
+  "version": "1.24.0"
 }
