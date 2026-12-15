@@ -1,6 +1,6 @@
 {
-  "build": 28,
+  "build": 29,
   "file": "VoxWar.zip",
-  "notes": "Every first-person gun rebuilt from real reference photos: traced silhouettes at true scale, real cross-sections and colours, working slides/bolts/mags/cylinders split out, sights made exact.",
-  "version": "1.25.0"
+  "notes": "First-person guns rebuilt on a 5 mm grid with clean flat colours and simple overall shapes; sights and scopes kept at 2.5 mm.",
+  "version": "1.26.0"
 }
