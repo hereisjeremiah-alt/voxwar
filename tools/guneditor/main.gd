@@ -31,6 +31,7 @@ var plane_axis := 0                # 0 side (X), 1 top (Y), 2 front (Z)
 var plane_layer := 0
 var muzzle = null
 var eject = null
+var sight = null
 var gun_name := "my_gun"
 var dirty_file := false
 
@@ -63,6 +64,7 @@ var grid_mesh: MeshInstance3D
 var guide_mesh: MeshInstance3D
 var muzzle_mi: MeshInstance3D
 var eject_mi: MeshInstance3D
+var sight_mi: MeshInstance3D
 
 # UI
 var ui: Control
@@ -120,6 +122,7 @@ func _ready() -> void:
 	guide_mesh = MeshInstance3D.new(); add_child(guide_mesh)
 	muzzle_mi = _marker_mesh(Color(1, 0.15, 0.1)); gun_root.add_child(muzzle_mi)
 	eject_mi = _marker_mesh(Color(1, 0.85, 0.1)); gun_root.add_child(eject_mi)
+	sight_mi = _marker_mesh(Color(0.2, 0.9, 1.0)); gun_root.add_child(sight_mi)
 	_build_ui()
 	_build_guides()
 	_rebuild_grid()
@@ -129,6 +132,7 @@ func _ready() -> void:
 	_set_status("Ready.  Saves go to: " + save_dir())
 	if "--selftest" in OS.get_cmdline_user_args(): _selftest(); return
 	if "--shot" in OS.get_cmdline_user_args(): _shot(); return
+	if "--rangetest" in OS.get_cmdline_user_args(): _rangetest(); return
 	var t := Timer.new(); t.wait_time = 120; t.autostart = true; t.timeout.connect(_autosave); add_child(t)
 
 func _marker_mesh(c: Color) -> MeshInstance3D:
@@ -183,12 +187,14 @@ func _build_ui() -> void:
 		for f in names: example_pick.add_item(f.get_basename())
 	example_pick.item_selected.connect(_open_example)
 
+	var tb := _btn(v, "TEST GUN ON THE RANGE  (T)", _enter_test, "Walk around and shoot targets with this gun")
+	tb.add_theme_color_override("font_color", Color(1, 0.6, 0.3))
 	var ab := _btn(v, "ANIMATE RELOAD  (Tab)", _toggle_anim, "Open the reload animator")
 	ab.add_theme_color_override("font_color", Color(0.5, 1, 0.6))
 	_hdr(v, "TOOLS")
 	var tg := GridContainer.new(); tg.columns = 2; v.add_child(tg)
 	for t in [["pencil", "Pencil (B)"], ["line", "Line (L)"], ["rect", "Rectangle (R)"], ["circle", "Circle (C)"],
-			["pick", "Eyedropper (I)"], ["muzzle", "Muzzle point (M)"], ["eject", "Shell ejection (J)"]]:
+			["pick", "Eyedropper (I)"], ["muzzle", "Muzzle point (M)"], ["eject", "Shell ejection (J)"], ["sight", "Sight / aim point (V)"]]:
 		var b := _btn(tg, t[1], _set_tool.bind(t[0])); b.toggle_mode = true; b.custom_minimum_size = Vector2(130, 0)
 		tool_buttons[t[0]] = b
 	var mh := HBoxContainer.new(); v.add_child(mh)
@@ -231,12 +237,28 @@ func _build_ui() -> void:
 		b.pressed.connect(_set_col.bind(i))
 		sg.add_child(b); swatches.append(b)
 
+	_hdr(v, "TEST SETTINGS (saved with the gun)")
+	var tg2 := GridContainer.new(); tg2.columns = 2; v.add_child(tg2)
+	for spec in [["mag", "Magazine size", 1, 300, 1], ["rpm", "Fire rate (rounds/min)", 30, 1500, 10], ["damage", "Damage per hit", 1, 200, 1],
+			["kick", "Recoil (x1000)", 0, 150, 1], ["ads_fov", "Aim zoom FOV", 5, 75, 1], ["eye_cm", "Eye behind sight (cm, 0 = auto)", 0, 60, 0.5]]:
+		var l := Label.new(); l.text = spec[1]; l.add_theme_font_size_override("font_size", 12); tg2.add_child(l)
+		var sp := SpinBox.new(); sp.min_value = spec[2]; sp.max_value = spec[3]; sp.step = spec[4]; sp.value = tset[spec[0]]
+		sp.value_changed.connect(func(x): tset[spec[0]] = x; dirty_file = true); tg2.add_child(sp); tset_ctl[spec[0]] = sp
+	var auto_cb := CheckBox.new(); auto_cb.text = "Full auto (hold to fire)"; auto_cb.button_pressed = tset["auto"]; auto_cb.focus_mode = Control.FOCUS_NONE
+	auto_cb.toggled.connect(func(on): tset["auto"] = on); v.add_child(auto_cb); tset_ctl["auto"] = auto_cb
+	var ho_cb := CheckBox.new(); ho_cb.text = "Bolt/slide locks back when empty"; ho_cb.button_pressed = tset["hold_open"]; ho_cb.focus_mode = Control.FOCUS_NONE
+	ho_cb.toggled.connect(func(on): tset["hold_open"] = on); v.add_child(ho_cb); tset_ctl["hold_open"] = ho_cb
+	var sh2 := HBoxContainer.new(); v.add_child(sh2)
+	var sl2 := Label.new(); sl2.text = "Shot sound"; sh2.add_child(sl2)
+	var snd := OptionButton.new(); for x in ["rifle", "pistol", "heavy"]: snd.add_item(x)
+	snd.item_selected.connect(func(i): tset["sound"] = ["rifle", "pistol", "heavy"][i]); sh2.add_child(snd); tset_ctl["sound"] = snd
+
 	_hdr(v, "VIEW")
 	var vh := GridContainer.new(); vh.columns = 3; v.add_child(vh)
 	_btn(vh, "Side (1)", _view.bind(0)); _btn(vh, "Front (2)", _view.bind(1)); _btn(vh, "Top (3)", _view.bind(2))
 	_btn(vh, "3D (4)", _view.bind(3)); _btn(vh, "Frame (F)", _frame); _btn(vh, "Grid (G)", func(): show_grid = not show_grid; _rebuild_grid())
 	var help := Label.new(); help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; help.add_theme_font_size_override("font_size", 11)
-	help.text = "Right-drag: orbit   Middle-drag / Shift+Right-drag: pan   Wheel: zoom\nLeft-click/drag: use tool.  Click on a voxel face to build onto it; click empty space to build on the work plane.\nCtrl+Z undo, Ctrl+Y redo, Ctrl+S save.\nRed line = barrel axis. Red cube = muzzle (bullet leaves here). Yellow cube = shell ejection.\n1 small square = 2.5 mm, bright lines every 1 cm and 10 cm."
+	help.text = "Right-drag: orbit   Middle-drag / Shift+Right-drag: pan   Wheel: zoom\nLeft-click/drag: use tool.  Click on a voxel face to build onto it; click empty space to build on the work plane.\nCtrl+Z undo, Ctrl+Y redo, Ctrl+S save.\nRed line = barrel axis. Red cube = muzzle (bullet leaves here). Yellow cube = shell ejection. Blue cube = sight point (where your eye looks when aiming).\n1 small square = 2.5 mm, bright lines every 1 cm and 10 cm."
 	v.add_child(help)
 
 	# status bar
@@ -299,6 +321,7 @@ var orbiting := false
 var panning := false
 
 func _unhandled_input(ev: InputEvent) -> void:
+	if test_mode: _test_input(ev); return
 	if ev is InputEventMouseButton:
 		var mb := ev as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
@@ -373,6 +396,8 @@ func _key(k: InputEventKey) -> void:
 		KEY_I: _set_tool("pick")
 		KEY_M: _set_tool("muzzle")
 		KEY_J: _set_tool("eject")
+		KEY_V: _set_tool("sight")
+		KEY_T: _enter_test()
 		KEY_A: _set_mode("add")
 		KEY_E: _set_mode("erase")
 		KEY_P: _set_mode("paint")
@@ -504,6 +529,9 @@ func _press(at: Vector2) -> void:
 		"eject":
 			eject = cell; _update_markers(); dirty_file = true
 			_set_status("Shell ejection point set at " + _cm(cell)); return
+		"sight":
+			sight = cell; _update_markers(); dirty_file = true
+			_set_status("Sight point set at " + _cm(cell) + "  - when aiming, your eye looks straight through this spot"); return
 	dragging = true
 	drag_start = cell; drag_end = cell
 	drag_axis = t["axis"]; drag_layer = t["layer"]; drag_sign = t["sign"]
@@ -636,7 +664,8 @@ func _build_chunk(ck: Vector3i) -> void:
 					var nb: int = vox.get(p + DIRS[f], 0)
 					if nb != 0 and (nb >> 8) == part: continue
 					var c: Color = col * SHADE[f]
-					if part == 1: c = c.lerp(Color(0.2, 0.35, 1.0), 0.12)
+					if test_mode: pass
+					elif part == 1: c = c.lerp(Color(0.2, 0.35, 1.0), 0.12)
 					elif part == 2: c = c.lerp(Color(1.0, 0.3, 0.2), 0.12)
 					elif part == 3: c = c.lerp(Color(0.3, 1.0, 0.3), 0.12)
 					c.a = 1.0
@@ -744,10 +773,12 @@ func _update_markers() -> void:
 	if muzzle != null: muzzle_mi.position = Vector3(muzzle) + Vector3(0.5, 0.5, 0.5)
 	eject_mi.visible = eject != null
 	if eject != null: eject_mi.position = Vector3(eject) + Vector3(0.5, 0.5, 0.5)
+	sight_mi.visible = sight != null
+	if sight != null: sight_mi.position = Vector3(sight) + Vector3(0.5, 0.5, 0.5)
 
 # ------------------------------------------------------------------ files (.vxf - the game's own format)
 func _new_gun() -> void:
-	vox.clear(); muzzle = null; eject = null; undo_stack.clear(); redo_stack.clear()
+	vox.clear(); muzzle = null; eject = null; sight = null; undo_stack.clear(); redo_stack.clear()
 	_anim_load(null)
 	gun_name = "my_gun"; name_edit.text = gun_name
 	_rebuild_all(); _update_markers(); _frame()
@@ -785,6 +816,8 @@ func _write_vxf(path: String) -> int:
 	if eject != null:
 		meta["eject"] = [(eject.x + 0.5) * VS_CM, (eject.y + 0.5) * VS_CM, (eject.z + 0.5) * VS_CM]
 		meta["eject_dir"] = [1.0, 0.5, 0.1] if eject.x >= 0 else [-1.0, 0.5, 0.1]
+	if sight != null: meta["sight_point"] = [(sight.x + 0.5) * VS_CM, (sight.y + 0.5) * VS_CM, (sight.z + 0.5) * VS_CM]
+	meta["test"] = tset.duplicate()
 	if not keys.is_empty() or not events.is_empty():
 		meta["reload"] = _anim_meta()
 	var f := FileAccess.open(path, FileAccess.WRITE)
@@ -833,10 +866,16 @@ func _read_vxf(path: String) -> bool:
 			var x := _s16(f.get_16()); var y := _s16(f.get_16()); var z0 := _s16(f.get_16()); var z1 := _s16(f.get_16()); var col := _s16(f.get_16())
 			for z in range(z0, z1): vox[Vector3i(x, y, z)] = col | (part << 8)
 	f.close()
-	muzzle = null; eject = null
+	muzzle = null; eject = null; sight = null
 	if meta is Dictionary:
 		if meta.has("muzzle"): muzzle = _cell_of(meta["muzzle"])
 		if meta.has("eject"): eject = _cell_of(meta["eject"])
+		if meta.has("sight_point"): sight = _cell_of(meta["sight_point"])
+		elif meta.has("line") and meta.has("rear_z") and str(meta.get("sight", "iron")) != "none":
+			sight = _cell_of([0.0, float(meta["line"]), float(meta["rear_z"])])
+		if meta.has("test") and meta["test"] is Dictionary:
+			for k in meta["test"]: tset[k] = meta["test"][k]
+			_tset_to_ui()
 	_anim_load(meta.get("reload") if meta is Dictionary else null)
 	undo_stack.clear(); redo_stack.clear(); dirty_file = false
 	_rebuild_all(); _update_markers(); _frame()
@@ -1035,12 +1074,13 @@ func _toggle_anim() -> void:
 		_set_status("Back to building.")
 
 func _process(dt: float) -> void:
+	if test_mode: _test_process(dt); return
 	if anim_mode and playing:
 		var prev := anim_t
 		anim_t += dt
 		if anim_t >= anim_len: anim_t = 0.0; prev = -1.0
 		for e in events:
-			if e[0] > prev and e[0] <= anim_t: _set_status("♪ " + e[1] + "  at %.2f s" % e[0])
+			if e[0] > prev and e[0] <= anim_t: _set_status("♪ " + e[1] + "  at %.2f s" % e[0]); _snd(e[1])
 		_apply_time()
 
 func _play_toggle() -> void:
@@ -1152,7 +1192,7 @@ func _apply_pose() -> void:
 	var C := 1.0 / VS_CM   # cm -> voxel units
 	var gb := Basis.from_euler(Vector3(deg_to_rad(pose["gun_pitch"]), deg_to_rad(pose["gun_yaw"]), deg_to_rad(pose["gun_roll"])))
 	gun_root.transform = Transform3D(gb, Vector3(pose["gun_x"], pose["gun_y"], pose["gun_z"]) * C)
-	if not anim_mode or not _box_cache.has("v") or _box_cache["v"] != vox.size():
+	if not _box_cache.has("v") or _box_cache["v"] != vox.size():
 		_box_cache = {"v": vox.size(), "mag": _part_box(1), "ext": _part_box(3)}
 	var mb: AABB = _box_cache["mag"]
 	var mp := Vector3(mb.position.x + mb.size.x / 2, mb.end.y, mb.position.z + mb.size.z / 2)
@@ -1193,3 +1233,479 @@ func _anim_load(m) -> void:
 	pose = _zero_pose()
 	if gun_root: _apply_pose()
 	_refresh_events(); _pose_to_ui()
+
+
+# ================================================================== test range
+# Same first-person movement as the game: WASD, Shift+W sprint, C / Ctrl crouch, Space jump, right mouse aim,
+# 1.62 m eye height, 4.1 m/s base speed, gravity 14, jump 6 m/s, same mouse sensitivity and FOV.
+var tset := {"mag": 30, "rpm": 700, "damage": 25, "kick": 11, "ads_fov": 55, "eye_cm": 0, "auto": true, "hold_open": true, "sound": "rifle"}
+var tset_ctl := {}
+var snd_cache := {}
+var snd_pool := []
+var test_mode := false
+var test_world: Node3D
+var player: CharacterBody3D
+var pcam: Camera3D
+var vm_node: Node3D
+var t_yaw := 0.0
+var t_pitch := 0.0
+var t_crouch_tog := false
+var t_crouch := 0.0
+var t_ads := false
+var t_ads_amt := 0.0
+var t_run_amt := 0.0
+var t_fire_held := false
+var t_click := false
+var t_ammo := 30
+var t_cool := 0.0
+var t_reload := -1.0
+var t_bob := 0.0
+var t_kick := 0.0
+var t_bolt := 1.0
+var t_sway := Vector2()
+var t_hits := 0
+var t_shots := 0
+var t_hud: Control
+var t_ammo_lbl: Label
+var t_info_lbl: Label
+var t_hitmark: Control
+var t_hitmark_t := 0.0
+var t_cross: Control
+var targets := []
+var casings_t := []
+var holes := []
+var flash_light: OmniLight3D
+var flash_mesh: MeshInstance3D
+var flash_t := 0.0
+var t_env_saved := {}
+var t_sight_m := Vector3()
+var t_hip := Vector3()
+var t_eye := 0.08
+var t_len_m := 0.5
+
+func _tset_to_ui() -> void:
+	for k in tset_ctl:
+		var c = tset_ctl[k]
+		if c is SpinBox: c.set_value_no_signal(tset[k])
+		elif c is CheckBox: c.set_pressed_no_signal(tset[k])
+		elif c is OptionButton: c.select(max(0, ["rifle", "pistol", "heavy"].find(tset[k])))
+
+func _snd(name: String, vol_db := -4.0, pitch := 1.0) -> void:
+	var st: AudioStream = snd_cache.get(name)
+	if st == null:
+		for cand in ["res://sounds/%s.wav" % name, "res://sounds/%s_%d.wav" % [name, randi() % 3]]:
+			if ResourceLoader.exists(cand): st = load(cand); break
+		if st == null: return
+		if not name.begins_with("shot"): pass
+		snd_cache[name] = st
+	# pick a random variant for the reload sounds each time
+	if ResourceLoader.exists("res://sounds/%s_0.wav" % name):
+		st = load("res://sounds/%s_%d.wav" % [name, randi() % 3])
+	if snd_pool.is_empty():
+		for i in 12:
+			var p := AudioStreamPlayer.new(); add_child(p); snd_pool.append(p)
+	var pl: AudioStreamPlayer = snd_pool.pop_front(); snd_pool.append(pl)
+	pl.stream = st; pl.volume_db = vol_db; pl.pitch_scale = pitch * randf_range(0.96, 1.04); pl.play()
+
+func _mat(c: Color, rough := 0.9) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = rough; return m
+
+func _box(parent: Node3D, size: Vector3, pos: Vector3, col: Color, solid := true) -> StaticBody3D:
+	var b := StaticBody3D.new(); b.position = pos; parent.add_child(b)
+	var mi := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = size; bm.material = _mat(col); mi.mesh = bm; b.add_child(mi)
+	if solid:
+		var cs := CollisionShape3D.new(); var sh := BoxShape3D.new(); sh.size = size; cs.shape = sh; b.add_child(cs)
+	return b
+
+func _build_range() -> void:
+	test_world = Node3D.new(); add_child(test_world)
+	var sun := DirectionalLight3D.new(); sun.rotation = Vector3(deg_to_rad(-50), deg_to_rad(-30), 0); sun.shadow_enabled = true
+	sun.light_energy = 1.1; test_world.add_child(sun)
+	# ground with a 1 m checker
+	var img := Image.create(2, 2, false, Image.FORMAT_RGB8)
+	img.set_pixel(0, 0, Color(0.42, 0.47, 0.36)); img.set_pixel(1, 1, Color(0.42, 0.47, 0.36))
+	img.set_pixel(1, 0, Color(0.38, 0.43, 0.33)); img.set_pixel(0, 1, Color(0.38, 0.43, 0.33))
+	var tex := ImageTexture.create_from_image(img)
+	var gm := _mat(Color.WHITE); gm.albedo_texture = tex; gm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST; gm.uv1_scale = Vector3(150, 150, 1)
+	var g := StaticBody3D.new(); test_world.add_child(g)
+	var gmi := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(300, 300); pm.material = gm; gmi.mesh = pm; g.add_child(gmi)
+	var gcs := CollisionShape3D.new(); var gsh := BoxShape3D.new(); gsh.size = Vector3(300, 2, 300); gcs.shape = gsh; gcs.position = Vector3(0, -1, 0); g.add_child(gcs)
+	# shooting bench, berm, cover
+	_box(test_world, Vector3(2.4, 0.9, 0.7), Vector3(0, 0.45, -1.2), Color(0.45, 0.33, 0.2))
+	_box(test_world, Vector3(70, 6, 3), Vector3(0, 3, -125), Color(0.45, 0.38, 0.28))
+	for i in 9:
+		var x: float = -12.0 + (i % 3) * 12.0 + randf_range(-2, 2); var z: float = -14.0 - floor(i / 3.0) * 22.0
+		_box(test_world, Vector3(1.2, 1.2, 1.2), Vector3(x + 5, 0.6, z), Color(0.5, 0.37, 0.22))
+	_box(test_world, Vector3(6, 1.1, 0.4), Vector3(-9, 0.55, -30), Color(0.55, 0.55, 0.55))
+	_box(test_world, Vector3(0.4, 2.6, 8), Vector3(14, 1.3, -20), Color(0.55, 0.55, 0.55))
+	_box(test_world, Vector3(5, 3, 5), Vector3(-16, 1.5, -8), Color(0.6, 0.58, 0.52))
+	_box(test_world, Vector3(5, 0.3, 5), Vector3(-16, 3.15, -8), Color(0.4, 0.38, 0.35))
+	for st in [[-14, 0.5, -3.5], [-15, 1.0, -4.2], [-16, 1.5, -4.9], [-17, 2.0, -5.6], [-18, 2.5, -6.3]]:
+		_box(test_world, Vector3(1.5, 0.5, 0.7), Vector3(st[0] + 2, st[1] - 0.25, st[2]), Color(0.5, 0.5, 0.5))
+	# targets: people at 10..100 m, steel plates
+	targets.clear()
+	var dists := [[10, -4.0], [15, 3.0], [25, -2.5], [35, 4.5], [50, 0.0], [75, -6.0], [100, 3.0]]
+	var k := 0
+	for d in dists:
+		_add_target(Vector3(d[1], 0, -d[0]), Color(0.75, 0.15, 0.12) if k % 2 == 0 else Color(0.15, 0.25, 0.75), d[0])
+		k += 1
+	for p in [[-7.0, 20.0], [7.0, 45.0], [-3.0, 65.0]]:
+		_add_plate(Vector3(p[0], 0, -p[1]), p[1])
+	# muzzle flash
+	flash_light = OmniLight3D.new(); flash_light.light_color = Color(1, 0.75, 0.4); flash_light.omni_range = 4; flash_light.light_energy = 0
+	test_world.add_child(flash_light)
+	flash_mesh = MeshInstance3D.new(); var fq := QuadMesh.new(); fq.size = Vector2(0.09, 0.09)
+	var fm := StandardMaterial3D.new(); fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; fm.albedo_color = Color(1, 0.8, 0.35)
+	fm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; fq.material = fm
+	flash_mesh.mesh = fq; flash_mesh.visible = false; test_world.add_child(flash_mesh)
+
+func _add_target(pos: Vector3, col: Color, d: float) -> void:
+	var root := Node3D.new(); root.position = pos; test_world.add_child(root)
+	var idx := targets.size()
+	for part in [["legs", Vector3(0.36, 0.86, 0.2), 0.43, col.darkened(0.3)], ["torso", Vector3(0.48, 0.62, 0.24), 1.17, col],
+			["head", Vector3(0.22, 0.25, 0.22), 1.62, Color(0.85, 0.7, 0.55)]]:
+		var b := _box(root, part[1], Vector3(0, part[2], 0), part[3])
+		b.set_meta("target", idx); b.set_meta("zone", part[0])
+	_box(root, Vector3(0.7, 0.04, 0.5), Vector3(0, 0.02, 0), Color(0.3, 0.3, 0.3), false)
+	var lab := Label3D.new(); lab.text = "%d m" % d; lab.position = Vector3(0, 2.15, 0); lab.font_size = 64; lab.pixel_size = 0.004 * max(1.0, d / 20.0)
+	lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED; root.add_child(lab)
+	targets.append({"root": root, "hp": 100.0, "down": -1.0, "plate": false, "ang": 0.0})
+
+func _add_plate(pos: Vector3, d: float) -> void:
+	var root := Node3D.new(); root.position = pos; test_world.add_child(root)
+	_box(root, Vector3(0.06, 1.0, 0.06), Vector3(0, 0.5, 0.05), Color(0.3, 0.3, 0.3), false)
+	var pivot := Node3D.new(); pivot.position = Vector3(0, 1.0, 0); root.add_child(pivot)
+	var b := _box(pivot, Vector3(0.4, 0.4, 0.03), Vector3(0, 0.2, 0), Color(0.8, 0.8, 0.82))
+	b.set_meta("target", targets.size()); b.set_meta("zone", "steel")
+	var lab := Label3D.new(); lab.text = "%d m steel" % d; lab.position = Vector3(0, 1.75, 0); lab.font_size = 64; lab.pixel_size = 0.004 * max(1.0, d / 20.0)
+	lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED; root.add_child(lab)
+	targets.append({"root": pivot, "hp": 1e9, "down": -1.0, "plate": true, "ang": 0.0, "angv": 0.0})
+
+func _build_hud() -> void:
+	var layer := CanvasLayer.new(); test_world.add_child(layer)
+	t_hud = Control.new(); t_hud.set_anchors_preset(Control.PRESET_FULL_RECT); t_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE; layer.add_child(t_hud)
+	t_cross = Control.new(); t_cross.set_anchors_preset(Control.PRESET_CENTER); t_hud.add_child(t_cross)
+	for r in [Rect2(-1, 6, 2, 8), Rect2(-1, -14, 2, 8), Rect2(6, -1, 8, 2), Rect2(-14, -1, 8, 2)]:
+		var c := ColorRect.new(); c.color = Color(1, 1, 1, 0.85); c.position = r.position; c.size = r.size; t_cross.add_child(c)
+	t_hitmark = Control.new(); t_hitmark.set_anchors_preset(Control.PRESET_CENTER); t_hud.add_child(t_hitmark); t_hitmark.visible = false
+	for a in [45, 135, 225, 315]:
+		var c := ColorRect.new(); c.color = Color(1, 0.2, 0.2); c.size = Vector2(10, 2); c.pivot_offset = Vector2(-7, 1); c.position = Vector2(7, -1)
+		c.rotation = deg_to_rad(a); t_hitmark.add_child(c)
+	t_ammo_lbl = Label.new(); t_ammo_lbl.anchor_left = 1; t_ammo_lbl.anchor_right = 1; t_ammo_lbl.anchor_top = 1; t_ammo_lbl.anchor_bottom = 1
+	t_ammo_lbl.offset_left = -260; t_ammo_lbl.offset_top = -70; t_ammo_lbl.add_theme_font_size_override("font_size", 34)
+	t_ammo_lbl.add_theme_color_override("font_outline_color", Color.BLACK); t_ammo_lbl.add_theme_constant_override("outline_size", 6); t_hud.add_child(t_ammo_lbl)
+	t_info_lbl = Label.new(); t_info_lbl.position = Vector2(14, 10); t_info_lbl.add_theme_font_size_override("font_size", 16)
+	t_info_lbl.add_theme_color_override("font_outline_color", Color.BLACK); t_info_lbl.add_theme_constant_override("outline_size", 5); t_hud.add_child(t_info_lbl)
+	var hint := Label.new(); hint.anchor_top = 1; hint.anchor_bottom = 1; hint.offset_top = -34; hint.position.x = 14
+	hint.text = "WASD move   SHIFT+W sprint   C / CTRL crouch   SPACE jump   LMB fire   RMB aim   R reload   ESC back to the editor"
+	hint.add_theme_color_override("font_outline_color", Color.BLACK); hint.add_theme_constant_override("outline_size", 5); t_hud.add_child(hint)
+
+func _enter_test() -> void:
+	if vox.is_empty(): _set_status("Build a gun first (or load one), then test it."); return
+	if anim_mode: _toggle_anim()
+	test_mode = true
+	ui.visible = false
+	_build_range(); _build_hud()
+	player = CharacterBody3D.new(); player.position = Vector3(0, 0.05, 0.5); test_world.add_child(player)
+	var cs := CollisionShape3D.new(); var cap := CapsuleShape3D.new(); cap.radius = 0.3; cap.height = 1.8; cs.shape = cap; cs.position = Vector3(0, 0.9, 0); player.add_child(cs)
+	player.floor_snap_length = 0.35; player.floor_max_angle = deg_to_rad(50)
+	pcam = Camera3D.new(); pcam.near = 0.03; pcam.far = 1500; pcam.fov = 75; player.add_child(pcam); pcam.current = true
+	vm_node = Node3D.new(); vm_node.scale = Vector3.ONE * (VS_CM / 100.0); pcam.add_child(vm_node)
+	gun_root.reparent(vm_node, false)
+	muzzle_mi.visible = false; eject_mi.visible = false; sight_mi.visible = false
+	grid_mesh.visible = false; guide_mesh.visible = false; hover_box.visible = false; ghost.visible = false
+	var env: Environment = get_node("WorldEnvironment").environment if has_node("WorldEnvironment") else null
+	for c in get_children():
+		if c is WorldEnvironment:
+			env = c.environment
+	if env:
+		t_env_saved = {"bg": env.background_color}
+		env.background_color = Color(0.55, 0.7, 0.9)
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(0.6, 0.62, 0.68); env.ambient_light_energy = 0.6
+	# the gun uses unshaded colours; give it the range's light
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+	_box_cache = {}
+	_rebuild_all()                       # without the part tints
+	# gun size, sight point and hip position
+	var mn := Vector3(1e9, 1e9, 1e9); var mx := -mn
+	for k in vox: mn = mn.min(Vector3(k)); mx = mx.max(Vector3(k) + Vector3.ONE)
+	t_len_m = (mx.z - mn.z) * VS_CM / 100.0
+	var sp: Vector3
+	if sight != null: sp = Vector3(sight) + Vector3(0.5, 0.5, 0.5)
+	else:
+		var best := -1e9; var bz := mx.z - 4
+		var zmid := (mn.z + mx.z) * 0.5
+		for k in vox:
+			if abs(k.x + 0.5) <= 2.0 and k.z > zmid and k.y + 1 > best: best = k.y + 1; bz = k.z
+		sp = Vector3(0, best + 0.4, bz)
+	t_sight_m = sp * (VS_CM / 100.0)
+	var pistol := t_len_m < 0.36
+	t_eye = (tset["eye_cm"] / 100.0) if tset["eye_cm"] > 0 else (0.30 if pistol else 0.075)
+	t_hip = Vector3(0.10, -0.115, -0.36) if pistol else Vector3(0.115, -0.13, -0.24)
+	t_ammo = int(tset["mag"]); t_reload = -1.0; t_bolt = 1.0; t_shots = 0; t_hits = 0
+	t_yaw = 0.0; t_pitch = 0.0; t_crouch_tog = false; t_ads = false; t_ads_amt = 0.0
+	pose = _zero_pose(); _apply_pose()
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func _exit_test() -> void:
+	test_mode = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	gun_root.reparent(self, false)
+	gun_root.transform = Transform3D()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	for c in get_children():
+		if c is WorldEnvironment and t_env_saved.has("bg"):
+			c.environment.background_color = t_env_saved["bg"]; c.environment.ambient_light_source = Environment.AMBIENT_SOURCE_BG
+	test_world.queue_free(); test_world = null
+	casings_t.clear(); holes.clear(); targets.clear()
+	cam.current = true
+	ui.visible = true
+	grid_mesh.visible = true; guide_mesh.visible = true; hover_box.visible = true; ghost.visible = true
+	pose = _zero_pose(); _apply_pose(); _update_markers(); _rebuild_all()
+	_set_status("Back in the editor.  Last test: %d shots, %d hits." % [t_shots, t_hits])
+
+func _test_input(ev: InputEvent) -> void:
+	if ev is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		var sens: float = 0.0024 * clampf(pcam.fov / 75.0, 0.12, 1.0)
+		t_yaw -= ev.relative.x * sens
+		t_pitch = clamp(t_pitch - ev.relative.y * sens, -1.45, 1.45)
+		t_sway += ev.relative * 0.00004
+	elif ev is InputEventMouseButton:
+		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and ev.pressed: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED; return
+		if ev.button_index == MOUSE_BUTTON_LEFT:
+			t_fire_held = ev.pressed
+			if ev.pressed: t_click = true
+		elif ev.button_index == MOUSE_BUTTON_RIGHT:
+			t_ads = ev.pressed
+	elif ev is InputEventKey and ev.pressed and not ev.echo:
+		match ev.keycode:
+			KEY_ESCAPE: _exit_test()
+			KEY_C: t_crouch_tog = not t_crouch_tog
+			KEY_R: _start_reload()
+			KEY_SPACE:
+				if player.is_on_floor() and not _crouched(): player.velocity.y = 6.0
+
+func _crouched() -> bool:
+	return t_crouch_tog or Input.is_key_pressed(KEY_CTRL)
+
+func _physics_process(dt: float) -> void:
+	if not test_mode or player == null: return
+	var f := Vector3(-sin(t_yaw), 0, -cos(t_yaw)); var r := Vector3(cos(t_yaw), 0, -sin(t_yaw))
+	var mv := Vector3()
+	if Input.is_key_pressed(KEY_W): mv += f
+	if Input.is_key_pressed(KEY_S): mv -= f
+	if Input.is_key_pressed(KEY_D): mv += r
+	if Input.is_key_pressed(KEY_A): mv -= r
+	if Input.is_key_pressed(KEY_SHIFT) and Input.is_key_pressed(KEY_W) and not Input.is_key_pressed(KEY_CTRL): t_crouch_tog = false
+	var crouched := _crouched()
+	var run := Input.is_key_pressed(KEY_SHIFT) and Input.is_key_pressed(KEY_W) and not t_ads and not crouched
+	var spd := 4.1 * (1.45 if run else 0.85) * (0.5 if crouched else 1.0) * (0.6 if t_ads else 1.0)
+	var hv := mv.normalized() * spd if mv.length_squared() > 1e-4 else Vector3()
+	player.velocity.x = hv.x; player.velocity.z = hv.z
+	if not player.is_on_floor(): player.velocity.y -= 14.0 * dt
+	player.move_and_slide()
+	if player.position.y < -20: player.position = Vector3(0, 0.1, 0.5); player.velocity = Vector3()
+	var moving := hv.length_squared() > 0.01 and player.is_on_floor()
+	if moving: t_bob += dt * 9.0 * (1.3 if run else 1.0)
+	t_run_amt = move_toward(t_run_amt, 1.0 if run and moving else 0.0, dt * 5)
+	t_crouch += ((1.0 if crouched else 0.0) - t_crouch) * min(1.0, dt * 10)
+
+func _test_process(dt: float) -> void:
+	if player == null: return
+	var moving := Vector2(player.velocity.x, player.velocity.z).length() > 0.1 and player.is_on_floor()
+	t_ads_amt = move_toward(t_ads_amt, 1.0 if (t_ads and t_reload < 0 and t_run_amt < 0.5) else 0.0, dt * 6.0)
+	# camera
+	var eye := 1.62 - 0.34 * t_crouch
+	var mvb := 1.0 if moving else 0.0
+	pcam.position = Vector3(0, eye + sin(t_bob * 2) * 0.025 * mvb * (0.3 if t_ads else 1.0), 0)
+	pcam.basis = Basis(Vector3.UP, t_yaw) * Basis(Vector3.RIGHT, t_pitch)
+	var fov := lerpf(75.0, float(tset["ads_fov"]), _ease(t_ads_amt))
+	pcam.fov += (fov - pcam.fov) * min(1.0, dt * 14)
+	# firing
+	t_cool -= dt
+	var want := t_fire_held if tset["auto"] else t_click
+	t_click = false
+	if want and t_reload < 0 and t_run_amt < 0.5:
+		if t_ammo > 0 and t_cool <= 0: _fire()
+		elif t_ammo <= 0 and t_cool <= 0:
+			_snd("dry", -6); t_cool = 0.25
+			if tset["auto"]: t_fire_held = false
+	# reload playback
+	if t_reload >= 0:
+		var prev := t_reload
+		t_reload += dt
+		var L := _reload_len()
+		for e in _reload_events():
+			if e[0] > prev and e[0] <= t_reload: _snd(e[1])
+		if t_reload >= L:
+			t_reload = -1.0; t_ammo = int(tset["mag"]); t_bolt = 1.0
+			pose = _zero_pose()
+		else:
+			pose = _reload_pose(t_reload)
+	else:
+		pose = _zero_pose()
+	# bolt/slide: per-shot cycle, held back when empty
+	t_bolt = min(t_bolt + dt / 0.075, 1.0)
+	var cyc := 0.0
+	if t_bolt < 1.0: cyc = sin(t_bolt * PI)
+	if t_ammo <= 0 and tset["hold_open"] and t_reload < 0 and t_bolt >= 0.5: cyc = 1.0
+	pose["bolt"] = max(pose["bolt"], cyc)
+	_apply_pose()
+	# viewmodel placement: hip <-> aimed (the sight point lands on the centre of the view), sway, bob, sprint, kick
+	t_kick = move_toward(t_kick, 0.0, dt * 9.0)
+	t_sway = t_sway.lerp(Vector2.ZERO, min(1.0, dt * 8))
+	var ads_pos := Vector3(0, 0, -t_eye) - t_sight_m
+	var a := _ease(t_ads_amt)
+	var p := t_hip.lerp(ads_pos, a)
+	var bob := Vector3(sin(t_bob) * 0.012, -abs(cos(t_bob)) * 0.012, 0) * mvb * (1.0 - 0.7 * a)
+	p += bob + Vector3(-t_sway.x, t_sway.y, 0) * (1.0 - 0.8 * a) + Vector3(0, 0.002, 0.03) * t_kick
+	p += Vector3(-0.03, -0.04, 0.04) * t_run_amt
+	vm_node.position = p
+	vm_node.rotation = Vector3(-0.35 * t_run_amt + 0.05 * t_kick, 0.55 * t_run_amt, 0.1 * t_run_amt)
+	# flash
+	flash_t -= dt
+	flash_light.light_energy = 3.0 if flash_t > 0 else 0.0
+	flash_mesh.visible = flash_t > 0
+	if muzzle != null and flash_t > 0:
+		var mw := gun_root.global_transform * (Vector3(muzzle) + Vector3(0.5, 0.5, 0.5) - Vector3(0, 0, 4))
+		flash_light.global_position = mw; flash_mesh.global_position = mw
+	_update_casings(dt)
+	_update_targets(dt)
+	t_hitmark_t -= dt; t_hitmark.visible = t_hitmark_t > 0
+	t_cross.visible = t_ads_amt < 0.3
+	t_ammo_lbl.text = ("RELOADING" if t_reload >= 0 else "%d / %d" % [t_ammo, int(tset["mag"])])
+	t_info_lbl.text = "%s   |   shots %d   hits %d   |   %s" % [_clean_name(), t_shots, t_hits, ("CROUCHED" if _crouched() else "")]
+
+func _reload_len() -> float:
+	return anim_len if not keys.is_empty() else 2.2
+
+func _reload_events() -> Array:
+	if not keys.is_empty() or not events.is_empty(): return events
+	return [[0.35, "mag_out"], [1.35, "mag_in"], [1.5, "mag_slap"]]
+
+func _reload_pose(t: float) -> Dictionary:
+	if not keys.is_empty(): return _pose_at(t)
+	# built-in placeholder until you animate one: tilt, mag out and down, new mag back in
+	var p := _zero_pose()
+	var tilt := clampf(t / 0.3, 0, 1) * clampf((2.2 - t) / 0.4, 0, 1)
+	p["gun_roll"] = -18.0 * _ease(tilt); p["gun_pitch"] = 8.0 * _ease(tilt); p["gun_y"] = -2.0 * _ease(tilt)
+	var out := clampf((t - 0.3) / 0.35, 0, 1); var back := clampf((t - 0.95) / 0.45, 0, 1)
+	p["mag_y"] = -25.0 * _ease(out) * (1.0 - _ease(back))
+	p["mag_visible"] = 0.0 if (t > 0.7 and t < 0.95) else 1.0
+	return p
+
+func _start_reload() -> void:
+	if t_reload >= 0 or t_ammo >= int(tset["mag"]): return
+	t_reload = 0.0
+
+func _fire() -> void:
+	t_ammo -= 1; t_shots += 1
+	t_cool = 60.0 / max(float(tset["rpm"]), 1.0)
+	t_bolt = 0.0; t_kick = 1.0; flash_t = 0.045
+	_snd("shot_" + str(tset["sound"]), -2.0)
+	var k := float(tset["kick"]) / 1000.0 * (0.65 if t_ads else 1.0) * (0.7 if _crouched() else 1.0)
+	t_pitch = min(t_pitch + k, 1.45); t_yaw += randf_range(-0.35, 0.35) * k
+	# hitscan from the eye (with a little spread when not aiming)
+	var spread := lerpf(0.012, 0.0008, t_ads_amt) * (1.6 if Vector2(player.velocity.x, player.velocity.z).length() > 0.5 else 1.0)
+	var dir := -pcam.global_transform.basis.z
+	dir = (dir + pcam.global_transform.basis.x * randf_range(-spread, spread) + pcam.global_transform.basis.y * randf_range(-spread, spread)).normalized()
+	var from := pcam.global_position
+	var q := PhysicsRayQueryParameters3D.create(from, from + dir * 1200.0)
+	q.exclude = [player.get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if not hit.is_empty():
+		var col: Object = hit["collider"]
+		if col.has_meta("target"):
+			var tg: Dictionary = targets[col.get_meta("target")]
+			var zone: String = col.get_meta("zone")
+			t_hits += 1; t_hitmark_t = 0.12
+			if zone == "steel":
+				tg["angv"] = tg.get("angv", 0.0) + 9.0; _snd("steel", -6)
+			elif tg["down"] < 0:
+				tg["hp"] -= float(tset["damage"]) * (2.0 if zone == "head" else (0.75 if zone == "legs" else 1.0))
+				_snd("hit", -10)
+				if tg["hp"] <= 0: tg["down"] = 0.0
+		_hole(hit["position"], hit["normal"], hit["collider"])
+	# spent case
+	if eject != null: _spawn_case()
+
+func _hole(p: Vector3, n: Vector3, parent: Object) -> void:
+	var mi := MeshInstance3D.new(); var qm := QuadMesh.new(); qm.size = Vector2(0.03, 0.03)
+	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.05, 0.05, 0.05); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; qm.material = m
+	mi.mesh = qm
+	(parent as Node3D).add_child(mi)
+	mi.global_position = p + n * 0.004
+	if abs(n.dot(Vector3.UP)) > 0.99: mi.global_basis = Basis(Vector3.RIGHT, -PI / 2)
+	else: mi.look_at(p + n, Vector3.UP); mi.rotate_object_local(Vector3.UP, PI)
+	holes.append(mi)
+	if holes.size() > 250:
+		var o = holes.pop_front()
+		if is_instance_valid(o): o.queue_free()
+
+func _spawn_case() -> void:
+	var small: bool = tset["sound"] == "pistol"
+	var mi := MeshInstance3D.new(); var cm := CylinderMesh.new()
+	cm.top_radius = 0.0045 if small else 0.0055; cm.bottom_radius = cm.top_radius; cm.height = 0.02 if small else 0.045
+	cm.material = _mat(Color(0.85, 0.65, 0.25), 0.35); cm.radial_segments = 8; cm.rings = 1
+	mi.mesh = cm; test_world.add_child(mi)
+	var gb := gun_root.global_transform
+	mi.global_position = gb * (Vector3(eject) + Vector3(0.5, 0.5, 0.5))
+	var side := 1.0 if eject.x >= 0 else -1.0
+	var v := gb.basis.orthonormalized() * Vector3(side * randf_range(2.2, 3.4), randf_range(1.2, 2.2), randf_range(0.0, 0.8))
+	v += player.velocity
+	casings_t.append({"n": mi, "v": v, "w": Vector3(randf_range(-20, 20), randf_range(-20, 20), randf_range(-20, 20)), "life": 5.0, "tinked": false})
+
+func _update_casings(dt: float) -> void:
+	for c in casings_t.duplicate():
+		var n: MeshInstance3D = c["n"]
+		c["life"] -= dt
+		if c["life"] <= 0:
+			n.queue_free(); casings_t.erase(c); continue
+		c["v"].y -= 9.8 * dt
+		n.global_position += c["v"] * dt
+		n.rotate_x(c["w"].x * dt); n.rotate_y(c["w"].y * dt)
+		if n.global_position.y < 0.006 and c["v"].y < 0:
+			n.global_position.y = 0.006
+			if not c["tinked"]: _snd("tink", -14); c["tinked"] = true
+			c["v"] = Vector3(c["v"].x * 0.45, -c["v"].y * 0.3, c["v"].z * 0.45); c["w"] *= 0.5
+			if abs(c["v"].y) < 0.3: c["v"] = Vector3(c["v"].x * 0.8, 0, c["v"].z * 0.8); c["w"] = Vector3()
+
+func _update_targets(dt: float) -> void:
+	for tg in targets:
+		var root: Node3D = tg["root"]
+		if tg["plate"]:
+			tg["angv"] = tg.get("angv", 0.0) - tg["ang"] * 60.0 * dt - tg.get("angv", 0.0) * 3.0 * dt
+			tg["ang"] += tg["angv"] * dt
+			root.rotation.x = -tg["ang"] * 0.12
+			continue
+		if tg["down"] >= 0:
+			tg["down"] += dt
+			var fall := clampf(tg["down"] / 0.3, 0, 1)
+			var rise := clampf((tg["down"] - 3.0) / 0.4, 0, 1)
+			root.rotation.x = -PI / 2 * _ease(fall) * (1.0 - _ease(rise))
+			if tg["down"] > 3.4: tg["down"] = -1.0; tg["hp"] = 100.0; root.rotation.x = 0
+
+
+func _rangetest() -> void:
+	_read_vxf("res://examples/m4.vxf")
+	_enter_test()
+	for i in 20: await get_tree().physics_frame
+	print("player y after settle ", player.position.y, " on floor ", player.is_on_floor(), " eject ", eject, " muzzle ", muzzle)
+	t_fire_held = true
+	for i in 90: await get_tree().process_frame
+	t_fire_held = false
+	print("shots ", t_shots, " hits ", t_hits, " ammo ", t_ammo, " casings ", casings_t.size(), " holes ", holes.size())
+	_start_reload()
+	var t0 := Time.get_ticks_msec()
+	while t_reload >= 0 and Time.get_ticks_msec() - t0 < 6000: await get_tree().process_frame
+	print("after reload ammo ", t_ammo)
+	if "--img" in OS.get_cmdline_user_args():
+		t_pitch = -0.03
+		for i in 20: await get_tree().process_frame
+		get_viewport().get_texture().get_image().save_png("/tmp/rt_hip.png")
+		t_ads = true
+		for i in 40: await get_tree().process_frame
+		get_viewport().get_texture().get_image().save_png("/tmp/rt_ads.png")
+	_exit_test()
+	print("back in editor, chunks ", chunks.size(), " gun parent ", gun_root.get_parent().name)
+	get_tree().quit()
