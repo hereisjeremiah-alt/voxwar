@@ -20,7 +20,14 @@ var mat: StandardMaterial3D
 var ghost_mat: StandardMaterial3D
 var line_mat: StandardMaterial3D
 
-var tool := "pencil"
+var tool := "click"
+var brush := 1                     # pixel size in voxels
+var stick := true                  # shapes stick to the surface they start on
+var plane_auto := true             # empty-space plane follows the camera
+var drag_surf := false
+var box_stage := 0
+var box_h := 1
+var _grid_axis := -1
 var mode := "add"                  # add / erase / paint
 var filled := true
 var depth := 1
@@ -42,10 +49,10 @@ var act := {}                      # key -> [old, new] for the action being buil
 # camera
 var cam: Camera3D
 var target := Vector3(0, 0, -40)
-var yaw := PI / 2                  # looking from +X (right side of the gun, muzzle to the right of the screen)
-var pitch := 0.0
+var yaw := PI / 2 + 0.7
+var pitch := 0.45
 var dist := 260.0
-var ortho := true
+var ortho := false
 
 # drag state
 var dragging := false
@@ -79,6 +86,8 @@ var part_pick: OptionButton
 var plane_pick: OptionButton
 var layer_spin: SpinBox
 var depth_spin: SpinBox
+var brush_spin: SpinBox
+var brush_lbl: Label
 var col_label: Label
 var swatches := []
 var show_grid := true
@@ -193,14 +202,22 @@ func _build_ui() -> void:
 	ab.add_theme_color_override("font_color", Color(0.5, 1, 0.6))
 	_hdr(v, "TOOLS")
 	var tg := GridContainer.new(); tg.columns = 2; v.add_child(tg)
-	for t in [["pencil", "Pencil (B)"], ["line", "Line (L)"], ["rect", "Rectangle (R)"], ["circle", "Circle (C)"],
+	for t in [["click", "Click / place (Q)"], ["pencil", "Pencil drag (B)"], ["line", "Line (L)"], ["rect", "Rectangle (R)"],
+			["circle", "Circle (C)"], ["box", "Box (O)"],
 			["pick", "Eyedropper (I)"], ["muzzle", "Muzzle point (M)"], ["eject", "Shell ejection (J)"], ["sight", "Sight / aim point (V)"]]:
 		var b := _btn(tg, t[1], _set_tool.bind(t[0])); b.toggle_mode = true; b.custom_minimum_size = Vector2(130, 0)
 		tool_buttons[t[0]] = b
 	var mh := HBoxContainer.new(); v.add_child(mh)
 	for m in [["add", "Add (A)"], ["erase", "Erase (E)"], ["paint", "Paint (P)"]]:
 		var b := _btn(mh, m[1], _set_mode.bind(m[0])); b.toggle_mode = true; mode_buttons[m[0]] = b
-	var fill_cb := CheckBox.new(); fill_cb.text = "Filled rectangles / circles (F2)"; fill_cb.button_pressed = filled; fill_cb.focus_mode = Control.FOCUS_NONE
+	var bh := HBoxContainer.new(); v.add_child(bh)
+	var bl := Label.new(); bl.text = "Pixel size ( - / = )"; bh.add_child(bl)
+	brush_spin = SpinBox.new(); brush_spin.min_value = 1; brush_spin.max_value = 16; brush_spin.value = brush
+	brush_spin.value_changed.connect(func(x): brush = int(x); brush_lbl.text = "= %.1f mm cube" % (brush * VS_CM * 10); _rebuild_grid()); bh.add_child(brush_spin)
+	brush_lbl = Label.new(); brush_lbl.text = "= 2.5 mm cube"; bh.add_child(brush_lbl)
+	var st_cb := CheckBox.new(); st_cb.text = "Stick shapes to the surface"; st_cb.button_pressed = stick; st_cb.focus_mode = Control.FOCUS_NONE
+	st_cb.tooltip_text = "Lines, rectangles and circles drawn on the gun wrap over its surface"; st_cb.toggled.connect(func(on): stick = on); v.add_child(st_cb)
+	var fill_cb := CheckBox.new(); fill_cb.text = "Filled shapes / solid box (F2)"; fill_cb.button_pressed = filled; fill_cb.focus_mode = Control.FOCUS_NONE
 	fill_cb.toggled.connect(func(on): filled = on); v.add_child(fill_cb)
 	var mir := CheckBox.new(); mir.text = "Mirror left/right (X)"; mir.button_pressed = mirror; mir.focus_mode = Control.FOCUS_NONE
 	mir.toggled.connect(func(on): mirror = on; _rebuild_grid()); v.add_child(mir)
@@ -212,8 +229,8 @@ func _build_ui() -> void:
 
 	_hdr(v, "WORK PLANE (where you draw in empty space)")
 	plane_pick = OptionButton.new(); v.add_child(plane_pick)
-	for p in ["Side  (left/right layer)", "Top  (up/down layer)", "Front  (front/back layer)"]: plane_pick.add_item(p)
-	plane_pick.item_selected.connect(func(i): plane_axis = i; _rebuild_grid())
+	for p in ["Auto (faces the camera)", "Side  (left/right layer)", "Top  (up/down layer)", "Front  (front/back layer)"]: plane_pick.add_item(p)
+	plane_pick.item_selected.connect(func(i): plane_auto = i == 0; plane_axis = max(0, i - 1); _rebuild_grid())
 	var lh := HBoxContainer.new(); v.add_child(lh)
 	var ll := Label.new(); ll.text = "Layer  ( [ and ] )"; lh.add_child(ll)
 	layer_spin = SpinBox.new(); layer_spin.min_value = -400; layer_spin.max_value = 400; layer_spin.value = 0
@@ -258,16 +275,17 @@ func _build_ui() -> void:
 	_btn(vh, "Side (1)", _view.bind(0)); _btn(vh, "Front (2)", _view.bind(1)); _btn(vh, "Top (3)", _view.bind(2))
 	_btn(vh, "3D (4)", _view.bind(3)); _btn(vh, "Frame (F)", _frame); _btn(vh, "Grid (G)", func(): show_grid = not show_grid; _rebuild_grid())
 	var help := Label.new(); help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; help.add_theme_font_size_override("font_size", 11)
-	help.text = "Right-drag: orbit   Middle-drag / Shift+Right-drag: pan   Wheel: zoom\nLeft-click/drag: use tool.  Click on a voxel face to build onto it; click empty space to build on the work plane.\nCtrl+Z undo, Ctrl+Y redo, Ctrl+S save.\nRed line = barrel axis. Red cube = muzzle (bullet leaves here). Yellow cube = shell ejection. Blue cube = sight point (where your eye looks when aiming).\n1 small square = 2.5 mm, bright lines every 1 cm and 10 cm."
+	help.text = "Right-drag: orbit   Middle-drag / Shift+Right-drag: pan   Wheel: zoom\nClick on the gun to build on that face - shapes follow the side you click and wrap over the surface. Click empty space to build on the grid (it turns to face the camera). Box: drag the base, then pull it out with the mouse and click.\nCtrl+Z undo, Ctrl+Y redo, Ctrl+S save.\nRed line = barrel axis. Red cube = muzzle (bullet leaves here). Yellow cube = shell ejection. Blue cube = sight point (where your eye looks when aiming).\n1 small square = 2.5 mm, bright lines every 1 cm and 10 cm."
 	v.add_child(help)
 
 	# status bar
 	var bar := PanelContainer.new(); bar.anchor_top = 1.0; bar.anchor_bottom = 1.0; bar.anchor_right = 1.0; bar.offset_top = -28; ui.add_child(bar)
 	status = Label.new(); bar.add_child(status)
-	_set_tool("pencil"); _set_mode("add"); _set_col(1)
+	_set_tool("click"); _set_mode("add"); _set_col(1)
 	_build_anim_ui()
 
 func _set_tool(t: String) -> void:
+	if box_stage == 1: box_stage = 0; if ghost: ghost.mesh = null
 	tool = t
 	for k in tool_buttons: tool_buttons[k].button_pressed = (k == t)
 
@@ -299,9 +317,9 @@ func _update_camera() -> void:
 
 func _view(k: int) -> void:
 	match k:
-		0: yaw = PI / 2; pitch = 0.0; ortho = true; plane_pick.select(0); plane_axis = 0
-		1: yaw = PI; pitch = 0.0; ortho = true; plane_pick.select(2); plane_axis = 2     # looking down the barrel from the muzzle side
-		2: yaw = PI / 2; pitch = 1.5699; ortho = true; plane_pick.select(1); plane_axis = 1
+		0: yaw = PI / 2; pitch = 0.0; ortho = true
+		1: yaw = PI; pitch = 0.0; ortho = true     # looking down the barrel from the muzzle side
+		2: yaw = PI / 2; pitch = 1.5699; ortho = true
 		3: yaw = PI / 2 + 0.7; pitch = 0.45; ortho = false
 	_rebuild_grid(); _update_camera()
 
@@ -343,6 +361,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 			pitch = clamp(pitch + mm.relative.y * 0.008, -1.5699, 1.5699)
 			if ortho and not (abs(pitch) < 0.001 or abs(abs(pitch) - 1.5699) < 0.01): ortho = false
 			_update_camera()
+			if plane_auto and _view_axis() != _grid_axis: _rebuild_grid()
 		elif panning:
 			var s := dist * 0.0021 if not ortho else cam.size / get_viewport().get_visible_rect().size.y
 			target += (-cam.global_transform.basis.x * mm.relative.x + cam.global_transform.basis.y * mm.relative.y) * s
@@ -389,6 +408,12 @@ func _key(k: InputEventKey) -> void:
 		if k.keycode in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_F]: pass
 		else: return
 	match k.keycode:
+		KEY_Q: _set_tool("click")
+		KEY_O: _set_tool("box")
+		KEY_MINUS: brush_spin.value -= 1
+		KEY_EQUAL: brush_spin.value += 1
+		KEY_ESCAPE:
+			if box_stage == 1 or dragging: box_stage = 0; dragging = false; ghost.mesh = null; _set_status("Cancelled.")
 		KEY_B: _set_tool("pencil")
 		KEY_L: _set_tool("line")
 		KEY_R: _set_tool("rect")
@@ -443,15 +468,38 @@ func _cast(o: Vector3, d: Vector3) -> Variant:
 		n = Vector3i(); n[a] = -step[a]
 	return null
 
+func _fdiv(a: int, n: int) -> int:
+	return floori(float(a) / float(n))
+
+func _coarse(c: Vector3i) -> Vector3i:
+	return Vector3i(_fdiv(c.x, brush), _fdiv(c.y, brush), _fdiv(c.z, brush))
+
+# intersect the mouse ray with the plane of pixel-layer `layer` (in pixel units) on `axis`; returns a pixel cell
 func _plane_cell(o: Vector3, d: Vector3, axis: int, layer: int) -> Variant:
 	if abs(d[axis]) < 1e-9: return null
-	var t: float = (layer + 0.5 - o[axis]) / d[axis]
+	var t: float = ((layer + 0.5) * brush - o[axis]) / d[axis]
 	if t < 0: return null
 	var q := o + d * t
-	var c := Vector3i(floor(q.x), floor(q.y), floor(q.z)); c[axis] = layer
+	var c := Vector3i(floori(q.x / brush), floori(q.y / brush), floori(q.z / brush)); c[axis] = layer
 	return c
 
-# where a click lands: returns {cell, axis, layer, sign, hit}
+func _view_axis() -> int:
+	var d := -cam.global_transform.basis.z
+	var a := 0
+	if abs(d.y) > abs(d[a]): a = 1
+	if abs(d.z) > abs(d[a]): a = 2
+	return a
+
+func _work_axis() -> int:
+	return _view_axis() if plane_auto else plane_axis
+
+func _work_layer(axis: int) -> int:
+	# auto plane goes through the middle of what you're looking at (the orbit centre); fixed plane uses the layer box
+	var v: int = floori(target[axis]) if plane_auto else plane_layer
+	if plane_auto and axis == 0: v = 0
+	return _fdiv(v, brush)
+
+# where a click lands, in PIXEL cells (pixel = brush x brush x brush voxels)
 func _target(at: Vector2) -> Variant:
 	var r := _ray(at)
 	var h: Variant = _cast(r[0], r[1])
@@ -459,21 +507,33 @@ func _target(at: Vector2) -> Variant:
 		var n: Vector3i = h["n"]
 		var axis := 0 if n.x != 0 else (1 if n.y != 0 else 2)
 		var sgn: int = n[axis]
-		var hit_cell: Vector3i = h["cell"]
-		var cell: Vector3i = hit_cell if (mode != "add" or tool in ["pick"]) else hit_cell + n
-		return {"cell": cell, "axis": axis, "layer": cell[axis], "sign": sgn if mode == "add" else -sgn, "hit": hit_cell}
-	var c = _plane_cell(r[0], r[1], plane_axis, plane_layer)
+		var hb := _coarse(h["cell"])
+		var cell: Vector3i = hb if (mode != "add" or tool == "pick") else hb + n
+		return {"cell": cell, "axis": axis, "layer": cell[axis], "sign": sgn if mode == "add" else -sgn, "hit": h["cell"], "surf": true}
+	var ax := _work_axis()
+	var L := _work_layer(ax)
+	var c = _plane_cell(r[0], r[1], ax, L)
 	if c == null: return null
-	var s := -1 if r[1][plane_axis] > 0 else 1
-	return {"cell": c, "axis": plane_axis, "layer": plane_layer, "sign": s, "hit": null}
+	var s := -1 if r[1][ax] > 0 else 1
+	return {"cell": c, "axis": ax, "layer": L, "sign": s, "hit": null, "surf": false}
 
-# ------------------------------------------------------------------ shapes
-func _shape_cells(a: Vector3i, b: Vector3i, axis: int) -> Array:
+# ---- pixel occupancy (cached per edit) for sticking shapes to the surface
+var _occ := {}
+var _occ_key := ""
+func _occupied(p: Vector3i) -> bool:
+	if brush == 1: return vox.has(p)
+	var key := "%d/%d/%d" % [brush, vox.size(), undo_stack.size()]
+	if key != _occ_key:
+		_occ = {}
+		for k in vox: _occ[_coarse(k)] = true
+		_occ_key = key
+	return _occ.has(p)
+
+func _footprint(a: Vector3i, b: Vector3i, axis: int, shape: String) -> Array:
 	var u := (axis + 1) % 3; var w := (axis + 2) % 3
-	var out := []
 	var flat := []
-	match tool:
-		"pencil":
+	match shape:
+		"pencil", "click":
 			flat.append([a[u], a[w]])
 		"line":
 			var x0: int = a[u]; var y0: int = a[w]; var x1: int = b[u]; var y1: int = b[w]
@@ -486,11 +546,11 @@ func _shape_cells(a: Vector3i, b: Vector3i, axis: int) -> Array:
 				var e2 := 2 * err
 				if e2 >= dy: err += dy; x0 += sx
 				if e2 <= dx: err += dx; y0 += sy
-		"rect":
+		"rect", "box":
 			var u0: int = min(a[u], b[u]); var u1: int = max(a[u], b[u]); var w0: int = min(a[w], b[w]); var w1: int = max(a[w], b[w])
 			for i in range(u0, u1 + 1):
 				for j in range(w0, w1 + 1):
-					if filled or i == u0 or i == u1 or j == w0 or j == w1: flat.append([i, j])
+					if filled or shape == "box" or i == u0 or i == u1 or j == w0 or j == w1: flat.append([i, j])
 		"circle":
 			var r := Vector2(b[u] - a[u], b[w] - a[w]).length()
 			var ri := int(ceil(r)) + 1
@@ -499,21 +559,70 @@ func _shape_cells(a: Vector3i, b: Vector3i, axis: int) -> Array:
 					var d2 := float(i * i + j * j)
 					if d2 <= (r + 0.5) * (r + 0.5) and (filled or d2 >= (r - 0.5) * (r - 0.5)):
 						flat.append([a[u] + i, a[w] + j])
-	for f in flat:
-		var c := Vector3i(); c[u] = f[0]; c[w] = f[1]
-		for k in depth:
-			var c2 := c; c2[axis] = a[axis] + k * drag_sign
-			out.append(c2)
+	return flat
+
+# shape -> voxel cells.  On a surface, every column of the shape drops onto (or into) the surface under it,
+# so lines / rectangles / circles wrap over the gun instead of floating on a flat plane.
+func _shape_cells(a: Vector3i, b: Vector3i, axis: int, shape := "") -> Array:
+	if shape == "": shape = tool
+	var u := (axis + 1) % 3; var w := (axis + 2) % 3
+	var pixels := []
+	var flat := _footprint(a, b, axis, shape)
+	if shape == "box":
+		var u0: int = min(a[u], b[u]); var u1: int = max(a[u], b[u]); var w0: int = min(a[w], b[w]); var w1: int = max(a[w], b[w])
+		var hh: int = box_h - (1 if box_h > 0 else -1)
+		var l0: int = a[axis]; var l1: int = a[axis] + hh * drag_sign
+		var lo: int = min(l0, l1); var hi: int = max(l0, l1)
+		for f in flat:
+			for L in range(lo, hi + 1):
+				if not filled and not (f[0] == u0 or f[0] == u1 or f[1] == w0 or f[1] == w1 or L == lo or L == hi): continue
+				var c := Vector3i(); c[u] = f[0]; c[w] = f[1]; c[axis] = L
+				pixels.append(c)
+	else:
+		for f in flat:
+			var c := Vector3i(); c[u] = f[0]; c[w] = f[1]
+			var L: int = a[axis]
+			if stick and drag_surf and shape != "click":
+				var found := false
+				if mode == "add":
+					for k in range(48, -49, -1):
+						var q := c; q[axis] = a[axis] + k * drag_sign - drag_sign
+						if _occupied(q): L = q[axis] + drag_sign; found = true; break
+				else:
+					for k in range(-48, 49):
+						var q := c; q[axis] = a[axis] + k * drag_sign
+						if _occupied(q): L = q[axis]; found = true; break
+				if not found and mode != "add": continue
+			for k in depth:
+				var c2 := c; c2[axis] = L + k * drag_sign
+				pixels.append(c2)
+	# pixels -> voxels
+	var out := []
+	if brush == 1: out = pixels
+	else:
+		for p in pixels:
+			var base: Vector3i = p * brush
+			for x in brush:
+				for y in brush:
+					for z in brush: out.append(base + Vector3i(x, y, z))
 	if mirror:
 		var m := []
+		var seen := {}
+		for c in out: seen[c] = true
 		for c in out:
 			var c2: Vector3i = c; c2.x = -1 - c.x
-			if c2 != c: m.append(c2)
+			if not seen.has(c2): m.append(c2); seen[c2] = true
 		out.append_array(m)
 	return out
 
 func _press(at: Vector2) -> void:
 	if anim_mode: return
+	if box_stage == 1:
+		# second click of the box tool: commit at the current height
+		act = {}; _apply(_shape_cells(drag_start, drag_end, drag_axis, "box")); _commit()
+		box_stage = 0; ghost.mesh = null
+		_set_status("Box placed.")
+		return
 	var t = _target(at)
 	if t == null: return
 	var cell: Vector3i = t["cell"]
@@ -523,36 +632,51 @@ func _press(at: Vector2) -> void:
 				var v: int = vox[t["hit"]]
 				_set_col(v & 255); cur_part = v >> 8; part_pick.select(cur_part)
 			return
-		"muzzle":
-			muzzle = cell; _update_markers(); dirty_file = true
-			_set_status("Muzzle point set at " + _cm(cell)); return
-		"eject":
-			eject = cell; _update_markers(); dirty_file = true
-			_set_status("Shell ejection point set at " + _cm(cell)); return
-		"sight":
-			sight = cell; _update_markers(); dirty_file = true
-			_set_status("Sight point set at " + _cm(cell) + "  - when aiming, your eye looks straight through this spot"); return
+		"muzzle", "eject", "sight":
+			var vc: Vector3i = (t["hit"] + Vector3i(0, 0, 0)) if t["hit"] != null else cell * brush
+			if t["hit"] != null and mode == "add":
+				var n := Vector3i(); n[t["axis"]] = t["sign"]; vc = t["hit"] + n
+			if tool == "muzzle": muzzle = vc
+			elif tool == "eject": eject = vc
+			else: sight = vc
+			_update_markers(); dirty_file = true
+			_set_status({"muzzle": "Muzzle point", "eject": "Shell ejection point", "sight": "Sight point"}[tool] + " set at " + _cm(vc)); return
 	dragging = true
 	drag_start = cell; drag_end = cell
-	drag_axis = t["axis"]; drag_layer = t["layer"]; drag_sign = t["sign"]
+	drag_axis = t["axis"]; drag_layer = t["layer"]; drag_sign = t["sign"]; drag_surf = t["surf"]
 	act = {}
-	if tool == "pencil":
+	if tool == "pencil" or tool == "click":
 		_apply(_shape_cells(cell, cell, drag_axis))
+		if tool == "click": dragging = false; _commit()
 	else:
 		_show_preview()
 
 func _move(at: Vector2) -> void:
+	if box_stage == 1:
+		# height of the box follows the mouse along the face normal
+		var r := _ray(at)
+		var nvec := Vector3(); nvec[drag_axis] = drag_sign
+		var p0 := (Vector3(drag_start) + Vector3(0.5, 0.5, 0.5)) * brush
+		var o: Vector3 = r[0]; var d: Vector3 = r[1]
+		var w0 := p0 - o
+		var b := nvec.dot(d); var dd := nvec.dot(w0); var e := d.dot(w0)
+		var den := 1.0 - b * b
+		var tn := 0.0
+		if abs(den) > 1e-5: tn = (b * e - dd) / den
+		box_h = int(round(tn / brush))
+		if box_h == 0: box_h = 1
+		_show_preview()
+		var u := (drag_axis + 1) % 3; var w := (drag_axis + 2) % 3
+		_set_status("Box %.1f x %.1f x %.1f cm  - move the mouse to set the height, click to place, Esc to cancel" % [
+			(abs(drag_end[u] - drag_start[u]) + 1) * brush * VS_CM, (abs(drag_end[w] - drag_start[w]) + 1) * brush * VS_CM, abs(box_h) * brush * VS_CM])
+		return
 	if dragging:
 		var r := _ray(at)
 		var c = _plane_cell(r[0], r[1], drag_axis, drag_layer)
 		if c == null: return
 		if tool == "pencil":
 			if c != drag_end:
-				# connect with a line so fast strokes don't leave gaps
-				var keep := tool
-				tool = "line"
-				_apply(_shape_cells(drag_end, c, drag_axis))
-				tool = keep
+				_apply(_shape_cells(drag_end, c, drag_axis, "line"))
 				drag_end = c
 		else:
 			if c != drag_end:
@@ -563,11 +687,17 @@ func _move(at: Vector2) -> void:
 		var t = _target(at)
 		hover = t["cell"] if t != null else null
 		_update_hover()
-		if hover != null: _set_status("Cursor  " + _cm(hover) + "     voxels: %d" % vox.size())
+		if hover != null: _set_status("Cursor  " + _cm(hover * brush) + "     pixel %.1f mm     voxels: %d" % [brush * VS_CM * 10, vox.size()])
+	if plane_auto and not dragging and _view_axis() != _grid_axis: _rebuild_grid()
 
 func _release(_at: Vector2) -> void:
 	if not dragging: return
 	dragging = false
+	if tool == "box":
+		box_stage = 1; box_h = 1
+		_show_preview()
+		_set_status("Now move the mouse to pull the box out, click to place it (Esc cancels)")
+		return
 	if tool != "pencil":
 		_apply(_shape_cells(drag_start, drag_end, drag_axis))
 	ghost.mesh = null
@@ -576,12 +706,13 @@ func _release(_at: Vector2) -> void:
 func _shape_info() -> String:
 	var u := (drag_axis + 1) % 3; var w := (drag_axis + 2) % 3
 	var du: int = abs(drag_end[u] - drag_start[u]) + 1; var dw: int = abs(drag_end[w] - drag_start[w]) + 1
+	var sz := brush * VS_CM
 	match tool:
-		"rect": return "Rectangle %.2f x %.2f cm  (%d x %d voxels)" % [du * VS_CM, dw * VS_CM, du, dw]
+		"rect", "box": return "%s %.2f x %.2f cm  (%d x %d pixels)" % ["Rectangle" if tool == "rect" else "Box base", du * sz, dw * sz, du, dw]
 		"circle":
 			var r := Vector2(drag_end[u] - drag_start[u], drag_end[w] - drag_start[w]).length()
-			return "Circle diameter %.2f cm  (radius %.1f voxels)" % [(2 * r + 1) * VS_CM, r]
-		"line": return "Line %.2f cm" % (Vector2(du, dw).length() * VS_CM)
+			return "Circle diameter %.2f cm  (radius %.1f pixels)" % [(2 * r + 1) * sz, r]
+		"line": return "Line %.2f cm" % (Vector2(du, dw).length() * sz)
 	return ""
 
 func _cm(c: Vector3i) -> String:
@@ -705,7 +836,7 @@ func _rebuild_all() -> void:
 	_flush()
 
 func _show_preview() -> void:
-	var cells := _shape_cells(drag_start, drag_end, drag_axis)
+	var cells := _shape_cells(drag_start, drag_end, drag_axis, "box" if box_stage == 1 else "")
 	var verts := PackedVector3Array(); var cols := PackedColorArray()
 	var c: Color = PAL[cur_col]
 	if mode == "erase": c = Color(1, 0.2, 0.2)
@@ -724,9 +855,9 @@ func _update_hover() -> void:
 	if hover == null: hover_box.mesh = null; return
 	var im := ImmediateMesh.new()
 	im.surface_begin(Mesh.PRIMITIVE_LINES, line_mat)
-	var p := Vector3(hover)
+	var p := Vector3(hover) * brush
 	var corners := []
-	for i in 8: corners.append(p + Vector3(i & 1, (i >> 1) & 1, (i >> 2) & 1))
+	for i in 8: corners.append(p + Vector3(i & 1, (i >> 1) & 1, (i >> 2) & 1) * brush)
 	for e in [[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]]:
 		im.surface_set_color(Color(1, 1, 1)); im.surface_add_vertex(corners[e[0]])
 		im.surface_set_color(Color(1, 1, 1)); im.surface_add_vertex(corners[e[1]])
@@ -737,9 +868,10 @@ func _rebuild_grid() -> void:
 	if not show_grid: grid_mesh.mesh = null; return
 	var im := ImmediateMesh.new()
 	im.surface_begin(Mesh.PRIMITIVE_LINES, line_mat)
-	var a := plane_axis; var u := (a + 1) % 3; var w := (a + 2) % 3
+	var a := _work_axis(); var u := (a + 1) % 3; var w := (a + 2) % 3
+	_grid_axis = a
 	var lo := {0: -64, 1: -280, 2: -520}; var hi := {0: 64, 1: 88, 2: 320}
-	var off := plane_layer + 0.5
+	var off := (_work_layer(a) + 0.5) * brush
 	for pass_axis in [u, w]:
 		var other := w if pass_axis == u else u
 		for i in range(lo[pass_axis], hi[pass_axis] + 1):
@@ -937,6 +1069,18 @@ func _selftest() -> void:
 	_undo(); print("undo line -> ", vox.size())
 	muzzle = Vector3i(0, 0, -30); eject = Vector3i(4, 2, -5)
 	_write_vxf("/tmp/ge_test2.vxf"); _read_vxf("/tmp/ge_test2.vxf")
+	# surface + box + pixel size
+	_new_gun(); mirror = false; depth = 1; filled = true; mode = "add"; brush = 1
+	tool = "rect"; drag_sign = 1; drag_surf = false; act = {}; _apply(_shape_cells(Vector3i(0, 0, 0), Vector3i(0, 9, -9), 0)); _commit()
+	var n1 := vox.size()
+	drag_surf = true; drag_sign = 1; tool = "line"; act = {}
+	_apply(_shape_cells(Vector3i(5, 2, 0), Vector3i(5, 2, -9), 0)); _commit()
+	print("plate 100 -> ", n1, "  surface line on it adds 10 at x=1: ", vox.size() - n1, " ", vox.has(Vector3i(1, 2, -5)))
+	box_h = 4; act = {}; _apply(_shape_cells(Vector3i(1, 0, 0), Vector3i(1, 2, -2), 0, "box")); _commit()
+	print("box 3x3x4 adds (minus overlap) ", vox.size())
+	brush = 4; act = {}; drag_surf = false; tool = "click"; _apply(_shape_cells(Vector3i(5, 5, 5), Vector3i(5, 5, 5), 0)); _commit()
+	print("pixel size 4 click -> +64: ", vox.has(Vector3i(20, 20, 20)), vox.has(Vector3i(23, 23, 23)))
+	brush = 1
 	print("markers after reload ", muzzle, " ", eject, " voxels ", vox.size(), " chunks ", chunks.size())
 	_toggle_anim()
 	anim_t = 0.0; pose = _zero_pose(); _set_key()
