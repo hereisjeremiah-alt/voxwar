@@ -1,6 +1,6 @@
 {
-  "build": 23,
+  "build": 24,
   "file": "VoxWar.zip",
-  "notes": "Vehicles can finally see and shoot (they were blind inside their own turrets), push in instead of driving back and forth. Troops cross bridges properly and spread out under shellfire. Dynamic water fills craters by the river (setting), underwater view effect, better water. Smoother snow edges and cliffs, smooth crater burns, varied angled explosions, stronger tank HE, run-over trees leave sticks. Storm removed, per-sound weather volume 0-200%, colour presets + reset, debug-off text fix.",
-  "version": "1.21.0"
+  "notes": "New first-person guns: detailed models with real iron sights / red dots / scopes, thin arms, proper reloads. Snow: footprints, tank tracks that press the snow down and push it aside, berms around craters, no more triangle spikes on cliffs, blocky voxel snow on trees. Grass gets flattened by troops and vehicles. Trees sway in the wind (setting). Night darkness slider. Every fallen tree breaks into sticks. Longer bridge ramps (no step). Higher jumps, NPCs jump over obstacles. More arcade combat: less cover camping, walk and shoot, 50% more body voxel damage.",
+  "version": "1.22.0"
 }
