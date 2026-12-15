@@ -1,6 +1,6 @@
 {
-  "build": 24,
+  "build": 25,
   "file": "VoxWar.zip",
-  "notes": "New first-person guns: detailed models with real iron sights / red dots / scopes, thin arms, proper reloads. Snow: footprints, tank tracks that press the snow down and push it aside, berms around craters, no more triangle spikes on cliffs, blocky voxel snow on trees. Grass gets flattened by troops and vehicles. Trees sway in the wind (setting). Night darkness slider. Every fallen tree breaks into sticks. Longer bridge ramps (no step). Higher jumps, NPCs jump over obstacles. More arcade combat: less cover camping, walk and shoot, 50% more body voxel damage.",
-  "version": "1.22.0"
+  "notes": "First person: Blender-made reload animations, full arms (no more arm stumps), soft varied reload sounds, sharper gun models with 2.5 mm voxels and 4 distinct pistols, working suicide bomber with a detonator. Gunshots light things up. Vignette and water quality settings, 3D waves. River freezes after 3 minutes of snow and can be walked/driven on. Snow: just compacted tracks, thin even snow on vehicles, no roof spikes, no colour seams. Troops back up and go round when stuck, step up 2 voxels, jump; you can drop off ledges; no slowdown on bridges. Spawn pads moved to the STRUCTURE section of the loadout.",
+  "version": "1.23.0"
 }
