@@ -1,6 +1,6 @@
 {
-  "build": 25,
+  "build": 26,
   "file": "VoxWar.zip",
-  "notes": "First person: Blender-made reload animations, full arms (no more arm stumps), soft varied reload sounds, sharper gun models with 2.5 mm voxels and 4 distinct pistols, working suicide bomber with a detonator. Gunshots light things up. Vignette and water quality settings, 3D waves. River freezes after 3 minutes of snow and can be walked/driven on. Snow: just compacted tracks, thin even snow on vehicles, no roof spikes, no colour seams. Troops back up and go round when stuck, step up 2 voxels, jump; you can drop off ledges; no slowdown on bridges. Spawn pads moved to the STRUCTURE section of the loadout.",
-  "version": "1.23.0"
+  "notes": "All first-person guns remodelled in Blender from real dimensions and voxelised at 2.5 mm; every gun's sight picture ray-checked (clear view, front post where it should be). Revolver and M32 cylinders are true circles with evenly spaced rounds, turn one chamber per shot; the M32 reload opens, loads six one by one and winds the cylinder.",
+  "version": "1.23.1"
 }
