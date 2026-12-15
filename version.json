@@ -1,6 +1,6 @@
 {
-  "build": 29,
+  "build": 30,
   "file": "VoxWar.zip",
-  "notes": "First-person guns rebuilt on a 5 mm grid with clean flat colours and simple overall shapes; sights and scopes kept at 2.5 mm.",
-  "version": "1.26.0"
+  "notes": "Pixel Gun style first-person guns: 1 cm pixels, 5 mm sights, flat real colours, aim-down-sights camera never clips into a gun, revolver/M32 rounds sit in their chambers.",
+  "version": "1.27.0"
 }

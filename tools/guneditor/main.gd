@@ -5,7 +5,7 @@ extends Node3D
 const VS_CM := 0.25                     # one voxel = 2.5 mm
 const CH := 16                          # mesh chunk size
 const PARTS := ["Body", "Magazine", "Bolt / Slide", "Extra (cylinder etc.)"]
-const PAL_RGB := [[0,0,0],[19,19,20],[43,43,43],[22,22,23],[112,64,31],[77,41,20],[158,133,94],[69,77,48],[77,38,31],[128,128,133],[199,153,64],[15,23,33],[255,31,20],[89,255,89],[77,87,51],[92,97,77],[235,235,224],[28,26,23],[158,115,87],[122,33,31],[38,59,117],[184,184,189],[26,26,26],[242,115,26],[122,102,71],[61,77,56],[56,28,13],[102,107,92],[51,48,43],[148,26,20],[133,102,56],[77,77,82]]
+const PAL_RGB := [[0,0,0],[31,31,33],[64,64,66],[48,48,54],[148,82,36],[102,54,26],[184,158,112],[84,94,56],[102,43,33],[153,153,158],[199,153,64],[26,33,46],[255,31,20],[89,255,89],[77,87,51],[92,97,77],[235,235,224],[28,26,23],[158,115,87],[122,33,31],[38,59,117],[184,184,189],[26,26,26],[242,115,26],[122,102,71],[77,97,66],[56,28,13],[102,107,92],[51,48,43],[148,26,20],[133,102,56],[92,92,97]]
 const PAL_NAMES := ["", "Black", "Grey", "Polymer", "Wood", "Dark wood", "Tan", "OD green", "Plum", "Steel", "Brass", "Glass", "Red", "Tritium", "Olive", "Grey green", "White", "Glove", "Skin", "Red sleeve", "Blue sleeve", "Chrome", "Rubber", "Orange", "FDE", "AWM green", "Old wood", "Gun green", "Cuff", "Shell red", "Dark brass", "Gunmetal"]
 const DIRS := [Vector3i(1,0,0), Vector3i(-1,0,0), Vector3i(0,1,0), Vector3i(0,-1,0), Vector3i(0,0,1), Vector3i(0,0,-1)]
 const SHADE := [0.80, 0.80, 1.0, 0.55, 0.68, 0.90]
@@ -26,7 +26,7 @@ var ghost_mat: StandardMaterial3D
 var line_mat: StandardMaterial3D
 
 var tool := "click"
-var brush := 1                     # pixel size in voxels
+var brush := 4                     # pixel size in voxels (4 = the game guns' 1 cm pixels)
 var stick := true                  # shapes stick to the surface they start on
 var plane_auto := true             # empty-space plane follows the camera
 var drag_surf := false
@@ -227,7 +227,7 @@ func _build_ui() -> void:
 	var bl := Label.new(); bl.text = "Pixel size ( - / = )"; bh.add_child(bl)
 	brush_spin = SpinBox.new(); brush_spin.min_value = 1; brush_spin.max_value = 16; brush_spin.value = brush
 	brush_spin.value_changed.connect(func(x): brush = int(x); brush_lbl.text = "= %.1f mm cube" % (brush * VS_CM * 10); _rebuild_grid()); bh.add_child(brush_spin)
-	brush_lbl = Label.new(); brush_lbl.text = "= 2.5 mm cube"; bh.add_child(brush_lbl)
+	brush_lbl = Label.new(); brush_lbl.text = "= %.1f mm cube" % (brush * VS_CM * 10); bh.add_child(brush_lbl)
 	var st_cb := CheckBox.new(); st_cb.text = "Stick shapes to the surface"; st_cb.button_pressed = stick; st_cb.focus_mode = Control.FOCUS_NONE
 	st_cb.tooltip_text = "Lines, rectangles and circles drawn on the gun wrap over its surface"; st_cb.toggled.connect(func(on): stick = on); v.add_child(st_cb)
 	var fill_cb := CheckBox.new(); fill_cb.text = "Filled shapes / solid box (F2)"; fill_cb.button_pressed = filled; fill_cb.focus_mode = Control.FOCUS_NONE
