@@ -1,6 +1,6 @@
 {
-  "build": 22,
+  "build": 23,
   "file": "VoxWar.zip",
-  "notes": "Debug view (F5): click a troop to see what it's doing and why, plus its route, cover spot, target and move direction.",
-  "version": "1.20.1"
+  "notes": "Vehicles can finally see and shoot (they were blind inside their own turrets), push in instead of driving back and forth. Troops cross bridges properly and spread out under shellfire. Dynamic water fills craters by the river (setting), underwater view effect, better water. Smoother snow edges and cliffs, smooth crater burns, varied angled explosions, stronger tank HE, run-over trees leave sticks. Storm removed, per-sound weather volume 0-200%, colour presets + reset, debug-off text fix.",
+  "version": "1.21.0"
 }
