@@ -1,6 +1,6 @@
 {
-  "build": 27,
+  "build": 28,
   "file": "VoxWar.zip",
-  "notes": "First-person guns rebuilt to real proportions (AR/AK families, bolt guns, pistols); every gun now has its real action: carriers/bolts slam back per shot, lock open on empty, spent cases/shells/40mm ejected from the correct port with bounce sounds.",
-  "version": "1.24.0"
+  "notes": "Every first-person gun rebuilt from real reference photos: traced silhouettes at true scale, real cross-sections and colours, working slides/bolts/mags/cylinders split out, sights made exact.",
+  "version": "1.25.0"
 }
