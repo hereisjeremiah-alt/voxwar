@@ -1,6 +1,6 @@
 {
-  "build": 16,
-  "file": "BattleSandbox.zip",
-  "notes": "Diesel engine sounds, Blender-rendered fire & smoke, see-through placement previews, plain window openings, full-screen update screen, solid vehicle collisions that smash through structures, real debris from explosions",
-  "version": "1.16.0"
+  "build": 17,
+  "file": "VoxWar.zip",
+  "notes": "VoxWar! Smoke and dust form real clouds lit by the scene, no engine smoke, debris gets bulldozed by vehicles, troops can be placed on building floors and stay there, new high-rise and concrete-frame buildings, tighter explosion debris, vehicles route over bridges",
+  "version": "1.17.0"
 }
