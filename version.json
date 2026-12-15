@@ -1,6 +1,6 @@
 {
-  "build": 30,
+  "build": 31,
   "file": "VoxWar.zip",
-  "notes": "Pixel Gun style first-person guns: 1 cm pixels, 5 mm sights, flat real colours, aim-down-sights camera never clips into a gun, revolver/M32 rounds sit in their chambers.",
-  "version": "1.27.0"
+  "notes": "Iron sights on every gun except snipers/DMRs, clean scope models, floating pixels removed, revolver rounds removed, barrels kept intact, M32 stock fixed.",
+  "version": "1.27.1"
 }
