@@ -1,6 +1,6 @@
 {
-  "build": 18,
+  "build": 19,
   "file": "VoxWar.zip",
-  "notes": "Volumetric or simple clouds, weather (cloudy, fog, rain, snow with tracks), optional dynamic volumetric smoke, red laser artillery aim, debris and vehicles can kill troops, real pause, better troop pathing and spacing, brown short dirt trails, camera shake setting",
-  "version": "1.18.0"
+  "notes": "Volumetric snow (setting) that builds up as a real layer, no snow inside buildings or under bridges, grass gone under full snow, explosions melt snow in craters, darker-snow tracks; rain/snow density 25-300%, softer rain with its own volume slider, precipitation at the right height; dynamic smoke now flows (rises, rolls, drifts with wind, bursts out of blasts); troops use buildings (doors, stairs, window posts), bridge pathing fixes, knee-jointed legs (toggle) with running; casualty counter; cliffs, plateaus and rock outcrops; structural integrity fixes and big falling pieces no longer sink into terrain; vehicle side grip on slopes; pause on focus loss (setting); loadout deselect; menu scroll no longer changes camera speed; pad dropdown size fix.",
+  "version": "1.19.0"
 }
