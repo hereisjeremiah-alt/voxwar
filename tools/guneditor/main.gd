@@ -12,6 +12,11 @@ const SHADE := [0.80, 0.80, 1.0, 0.55, 0.68, 0.90]
 
 var PAL := []
 var vox := {}                      # Vector3i -> colour | part << 8
+var chunk_vox := {}                # chunk Vector3i -> {voxel: true}   (so a chunk rebuild only touches its own voxels)
+var vmin := Vector3i(0, 0, 0)
+var vmax := Vector3i(-1, -1, -1)
+var pending_mouse = null           # mouse moves are handled once per frame
+var FACE_V := []
 var chunks := {}                   # Vector4i(chunk, part) -> MeshInstance3D
 var gun_root: Node3D
 var part_nodes := []
@@ -100,6 +105,13 @@ func save_dir() -> String:
 # ------------------------------------------------------------------ setup
 func _ready() -> void:
 	for c in PAL_RGB: PAL.append(Color8(c[0], c[1], c[2]))
+	var Q := [[Vector3(1,0,0), Vector3(1,1,0), Vector3(1,1,1), Vector3(1,0,1)], [Vector3(0,0,1), Vector3(0,1,1), Vector3(0,1,0), Vector3(0,0,0)],
+		[Vector3(0,1,0), Vector3(0,1,1), Vector3(1,1,1), Vector3(1,1,0)], [Vector3(0,0,0), Vector3(1,0,0), Vector3(1,0,1), Vector3(0,0,1)],
+		[Vector3(1,0,1), Vector3(1,1,1), Vector3(0,1,1), Vector3(0,0,1)], [Vector3(0,0,0), Vector3(0,1,0), Vector3(1,1,0), Vector3(1,0,0)]]
+	for q in Q:
+		var pv := PackedVector3Array()
+		for i in [0, 2, 1, 0, 3, 2]: pv.append(q[i])
+		FACE_V.append(pv)
 	mat = StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.vertex_color_use_as_albedo = true
@@ -142,6 +154,7 @@ func _ready() -> void:
 	if "--selftest" in OS.get_cmdline_user_args(): _selftest(); return
 	if "--shot" in OS.get_cmdline_user_args(): _shot(); return
 	if "--rangetest" in OS.get_cmdline_user_args(): _rangetest(); return
+	if "--perftest" in OS.get_cmdline_user_args(): _perftest(); return
 	var t := Timer.new(); t.wait_time = 120; t.autostart = true; t.timeout.connect(_autosave); add_child(t)
 
 func _marker_mesh(c: Color) -> MeshInstance3D:
@@ -352,6 +365,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 		elif mb.button_index == MOUSE_BUTTON_MIDDLE:
 			panning = mb.pressed
 		elif mb.button_index == MOUSE_BUTTON_LEFT:
+			if pending_mouse != null: pending_mouse = null; _move(mb.position)
 			if mb.pressed: _press(mb.position)
 			else: _release(mb.position)
 	elif ev is InputEventMouseMotion:
@@ -367,7 +381,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 			target += (-cam.global_transform.basis.x * mm.relative.x + cam.global_transform.basis.y * mm.relative.y) * s
 			_update_camera()
 		else:
-			_move(mm.position)
+			pending_mouse = mm.position
 	elif ev is InputEventKey and ev.pressed and not ev.echo:
 		_key(ev as InputEventKey)
 
@@ -447,8 +461,20 @@ func _ray(at: Vector2) -> Array:
 
 func _cast(o: Vector3, d: Vector3) -> Variant:
 	# voxel DDA (Amanatides & Woo), returns {cell, n} or null
-	if vox.is_empty(): return null
-	# start where the ray enters the model's bounding box to keep the walk short
+	if vox.is_empty() or vmax.x < vmin.x: return null
+	# jump to where the ray enters the model's bounding box, and stop when it leaves
+	var bmin := Vector3(vmin) - Vector3.ONE; var bmax := Vector3(vmax) + Vector3(2, 2, 2)
+	var t0 := 0.0; var t1 := 1e9
+	for ax in 3:
+		if abs(d[ax]) < 1e-9:
+			if o[ax] < bmin[ax] or o[ax] > bmax[ax]: return null
+		else:
+			var ta: float = (bmin[ax] - o[ax]) / d[ax]; var tb: float = (bmax[ax] - o[ax]) / d[ax]
+			if ta > tb: var tt := ta; ta = tb; tb = tt
+			t0 = max(t0, ta); t1 = min(t1, tb)
+	if t0 > t1: return null
+	o = o + d * t0
+	var steps := int((bmax - bmin).length() * 1.8) + 4
 	var p := Vector3i(floor(o.x), floor(o.y), floor(o.z))
 	var step := Vector3i(1 if d.x > 0 else -1, 1 if d.y > 0 else -1, 1 if d.z > 0 else -1)
 	var tmax := Vector3(INF, INF, INF); var tdel := Vector3(INF, INF, INF)
@@ -458,7 +484,11 @@ func _cast(o: Vector3, d: Vector3) -> Variant:
 			tmax[a] = nb / d[a]
 			tdel[a] = abs(1.0 / d[a])
 	var n := Vector3i()
-	for i in 9000:
+	var a0 := 0
+	if abs(d.y) > abs(d[a0]): a0 = 1
+	if abs(d.z) > abs(d[a0]): a0 = 2
+	n[a0] = -step[a0]
+	for i in steps:
 		if vox.has(p): return {"cell": p, "n": n}
 		var a := 0
 		if tmax.y < tmax[a]: a = 1
@@ -517,17 +547,21 @@ func _target(at: Vector2) -> Variant:
 	var s := -1 if r[1][ax] > 0 else 1
 	return {"cell": c, "axis": ax, "layer": L, "sign": s, "hit": null, "surf": false}
 
-# ---- pixel occupancy (cached per edit) for sticking shapes to the surface
-var _occ := {}
-var _occ_key := ""
-func _occupied(p: Vector3i) -> bool:
-	if brush == 1: return vox.has(p)
-	var key := "%d/%d/%d" % [brush, vox.size(), undo_stack.size()]
-	if key != _occ_key:
-		_occ = {}
-		for k in vox: _occ[_coarse(k)] = true
-		_occ_key = key
-	return _occ.has(p)
+# ---- outer surface of every column along the drag axis, built once when a drag starts
+var surf_map := {}
+var surf_out := 1
+func _build_surface_map() -> void:
+	surf_map = {}
+	var ax := drag_axis; var u := (ax + 1) % 3; var w := (ax + 2) % 3
+	surf_out = drag_sign if mode == "add" else -drag_sign            # direction pointing out of the gun
+	var bn := brush
+	for k in vox:
+		var pu: int = k[u]; var pw: int = k[w]; var pa: int = k[ax]
+		if bn > 1: pu = _fdiv(pu, bn); pw = _fdiv(pw, bn); pa = _fdiv(pa, bn)
+		var key := Vector2i(pu, pw)
+		var val: int = pa * surf_out
+		var cur = surf_map.get(key)
+		if cur == null or val > cur: surf_map[key] = val
 
 func _footprint(a: Vector3i, b: Vector3i, axis: int, shape: String) -> Array:
 	var u := (axis + 1) % 3; var w := (axis + 2) % 3
@@ -563,7 +597,7 @@ func _footprint(a: Vector3i, b: Vector3i, axis: int, shape: String) -> Array:
 
 # shape -> voxel cells.  On a surface, every column of the shape drops onto (or into) the surface under it,
 # so lines / rectangles / circles wrap over the gun instead of floating on a flat plane.
-func _shape_cells(a: Vector3i, b: Vector3i, axis: int, shape := "") -> Array:
+func _shape_pixels(a: Vector3i, b: Vector3i, axis: int, shape := "") -> Array:
 	if shape == "": shape = tool
 	var u := (axis + 1) % 3; var w := (axis + 2) % 3
 	var pixels := []
@@ -579,41 +613,41 @@ func _shape_cells(a: Vector3i, b: Vector3i, axis: int, shape := "") -> Array:
 				var c := Vector3i(); c[u] = f[0]; c[w] = f[1]; c[axis] = L
 				pixels.append(c)
 	else:
+		var use_surf := stick and drag_surf and shape != "click"
 		for f in flat:
 			var c := Vector3i(); c[u] = f[0]; c[w] = f[1]
 			var L: int = a[axis]
-			if stick and drag_surf and shape != "click":
-				var found := false
-				if mode == "add":
-					for k in range(48, -49, -1):
-						var q := c; q[axis] = a[axis] + k * drag_sign - drag_sign
-						if _occupied(q): L = q[axis] + drag_sign; found = true; break
+			if use_surf:
+				var o = surf_map.get(Vector2i(f[0], f[1]))
+				if o == null:
+					if mode != "add": continue
 				else:
-					for k in range(-48, 49):
-						var q := c; q[axis] = a[axis] + k * drag_sign
-						if _occupied(q): L = q[axis]; found = true; break
-				if not found and mode != "add": continue
+					L = o * surf_out + (surf_out if mode == "add" else 0)
 			for k in depth:
 				var c2 := c; c2[axis] = L + k * drag_sign
 				pixels.append(c2)
-	# pixels -> voxels
-	var out := []
-	if brush == 1: out = pixels
-	else:
-		for p in pixels:
-			var base: Vector3i = p * brush
-			for x in brush:
-				for y in brush:
-					for z in brush: out.append(base + Vector3i(x, y, z))
 	if mirror:
-		var m := []
 		var seen := {}
-		for c in out: seen[c] = true
-		for c in out:
+		for c in pixels: seen[c] = true
+		var m := []
+		for c in pixels:
 			var c2: Vector3i = c; c2.x = -1 - c.x
 			if not seen.has(c2): m.append(c2); seen[c2] = true
-		out.append_array(m)
+		pixels.append_array(m)
+	return pixels
+
+func _expand(pixels: Array) -> Array:
+	if brush == 1: return pixels
+	var out := []
+	for p in pixels:
+		var base: Vector3i = p * brush
+		for x in brush:
+			for y in brush:
+				for z in brush: out.append(base + Vector3i(x, y, z))
 	return out
+
+func _shape_cells(a: Vector3i, b: Vector3i, axis: int, shape := "") -> Array:
+	return _expand(_shape_pixels(a, b, axis, shape))
 
 func _press(at: Vector2) -> void:
 	if anim_mode: return
@@ -644,6 +678,7 @@ func _press(at: Vector2) -> void:
 	dragging = true
 	drag_start = cell; drag_end = cell
 	drag_axis = t["axis"]; drag_layer = t["layer"]; drag_sign = t["sign"]; drag_surf = t["surf"]
+	if drag_surf and stick and tool != "click": _build_surface_map()
 	act = {}
 	if tool == "pencil" or tool == "click":
 		_apply(_shape_cells(cell, cell, drag_axis))
@@ -719,17 +754,33 @@ func _cm(c: Vector3i) -> String:
 	return "x %.2f  y %.2f  z %.2f cm" % [(c.x + 0.5) * VS_CM, (c.y + 0.5) * VS_CM, (c.z + 0.5) * VS_CM]
 
 # ------------------------------------------------------------------ editing
+func _ck(k: Vector3i) -> Vector3i:
+	return Vector3i(k.x >> 4, k.y >> 4, k.z >> 4)
+
+func _raw_set(k: Vector3i, v: int) -> void:
+	var ck := _ck(k)
+	if v == 0:
+		vox.erase(k)
+		var d = chunk_vox.get(ck)
+		if d: d.erase(k)
+	else:
+		vox[k] = v
+		var d = chunk_vox.get(ck)
+		if d == null: d = {}; chunk_vox[ck] = d
+		d[k] = true
+		if vmax.x < vmin.x: vmin = k; vmax = k
+		else: vmin = vmin.min(k); vmax = vmax.max(k)
+	_mark(k)
+
 func _set_vox(k: Vector3i, v: int) -> void:
 	var old: int = vox.get(k, 0)
 	if old == v: return
 	if not act.has(k): act[k] = [old, v]
 	else: act[k][1] = v
-	if v == 0: vox.erase(k)
-	else: vox[k] = v
-	_mark(k)
+	_raw_set(k, v)
 
 func _mark(k: Vector3i) -> void:
-	var ck := Vector3i(floori(k.x / float(CH)), floori(k.y / float(CH)), floori(k.z / float(CH)))
+	var ck := _ck(k)
 	dirty[ck] = true
 	for a in 3:
 		var r: int = posmod(k[a], CH)
@@ -758,20 +809,14 @@ func _undo() -> void:
 	if undo_stack.is_empty(): return
 	var a: Dictionary = undo_stack.pop_back()
 	for k in a:
-		var v: int = a[k][0]
-		if v == 0: vox.erase(k)
-		else: vox[k] = v
-		_mark(k)
+		_raw_set(k, a[k][0])
 	redo_stack.append(a); _flush()
 
 func _redo() -> void:
 	if redo_stack.is_empty(): return
 	var a: Dictionary = redo_stack.pop_back()
 	for k in a:
-		var v: int = a[k][1]
-		if v == 0: vox.erase(k)
-		else: vox[k] = v
-		_mark(k)
+		_raw_set(k, a[k][1])
 	undo_stack.append(a); _flush()
 
 # ------------------------------------------------------------------ meshing
@@ -782,25 +827,25 @@ func _flush() -> void:
 func _build_chunk(ck: Vector3i) -> void:
 	var vs := [PackedVector3Array(), PackedVector3Array(), PackedVector3Array(), PackedVector3Array()]
 	var cs := [PackedColorArray(), PackedColorArray(), PackedColorArray(), PackedColorArray()]
-	var base := ck * CH
-	for x in CH:
-		for y in CH:
-			for z in CH:
-				var p := base + Vector3i(x, y, z)
-				if not vox.has(p): continue
-				var v: int = vox[p]
-				var col: Color = PAL[v & 255]
-				var part: int = clampi(v >> 8, 0, 3)
-				for f in 6:
-					var nb: int = vox.get(p + DIRS[f], 0)
-					if nb != 0 and (nb >> 8) == part: continue
-					var c: Color = col * SHADE[f]
-					if test_mode: pass
-					elif part == 1: c = c.lerp(Color(0.2, 0.35, 1.0), 0.12)
-					elif part == 2: c = c.lerp(Color(1.0, 0.3, 0.2), 0.12)
-					elif part == 3: c = c.lerp(Color(0.3, 1.0, 0.3), 0.12)
-					c.a = 1.0
-					_quad(vs[part], cs[part], Vector3(p), f, c)
+	var members = chunk_vox.get(ck)
+	if members:
+		for p in members:
+			var v: int = vox[p]
+			var part: int = clampi(v >> 8, 0, 3)
+			var col: Color = PAL[v & 255]
+			if not test_mode:
+				if part == 1: col = col.lerp(Color(0.2, 0.35, 1.0), 0.12)
+				elif part == 2: col = col.lerp(Color(1.0, 0.3, 0.2), 0.12)
+				elif part == 3: col = col.lerp(Color(0.3, 1.0, 0.3), 0.12)
+			var pv := Vector3(p)
+			var va: PackedVector3Array = vs[part]; var ca: PackedColorArray = cs[part]
+			for f in 6:
+				var nb: int = vox.get(p + DIRS[f], 0)
+				if nb != 0 and (nb >> 8) == part: continue
+				var c: Color = col * SHADE[f]; c.a = 1.0
+				var fv: PackedVector3Array = FACE_V[f]
+				for i in 6:
+					va.append(pv + fv[i]); ca.append(c)
 	for part in 4:
 		var key := Vector4i(ck.x, ck.y, ck.z, part)
 		var mi: MeshInstance3D = chunks.get(key)
@@ -816,36 +861,43 @@ func _build_chunk(ck: Vector3i) -> void:
 		am.surface_set_material(0, mat)
 		mi.mesh = am
 
-func _quad(verts: PackedVector3Array, cols: PackedColorArray, p: Vector3, f: int, c: Color) -> void:
-	var q: Array
-	match f:
-		0: q = [Vector3(1,0,0), Vector3(1,1,0), Vector3(1,1,1), Vector3(1,0,1)]
-		1: q = [Vector3(0,0,1), Vector3(0,1,1), Vector3(0,1,0), Vector3(0,0,0)]
-		2: q = [Vector3(0,1,0), Vector3(0,1,1), Vector3(1,1,1), Vector3(1,1,0)]
-		3: q = [Vector3(0,0,0), Vector3(1,0,0), Vector3(1,0,1), Vector3(0,0,1)]
-		4: q = [Vector3(1,0,1), Vector3(1,1,1), Vector3(0,1,1), Vector3(0,0,1)]
-		5: q = [Vector3(0,0,0), Vector3(0,1,0), Vector3(1,1,0), Vector3(1,0,0)]
-	for i in [0, 2, 1, 0, 3, 2]:
-		verts.append(p + q[i]); cols.append(c)
+func _quad(verts: PackedVector3Array, cols: PackedColorArray, p: Vector3, f: int, c: Color, sz := 1.0) -> void:
+	var fv: PackedVector3Array = FACE_V[f]
+	for i in 6:
+		verts.append(p + fv[i] * sz); cols.append(c)
 
 func _rebuild_all() -> void:
 	for ck in chunks: chunks[ck].queue_free()
-	chunks.clear(); dirty.clear()
+	chunks.clear(); dirty.clear(); chunk_vox.clear()
+	vmin = Vector3i(0, 0, 0); vmax = Vector3i(-1, -1, -1)
 	for k in vox:
-		dirty[Vector3i(floori(k.x / float(CH)), floori(k.y / float(CH)), floori(k.z / float(CH)))] = true
+		var ck := _ck(k)
+		var d = chunk_vox.get(ck)
+		if d == null: d = {}; chunk_vox[ck] = d
+		d[k] = true
+		dirty[ck] = true
+		if vmax.x < vmin.x: vmin = k; vmax = k
+		else: vmin = vmin.min(k); vmax = vmax.max(k)
 	_flush()
 
 func _show_preview() -> void:
-	var cells := _shape_cells(drag_start, drag_end, drag_axis, "box" if box_stage == 1 else "")
+	var px := _shape_pixels(drag_start, drag_end, drag_axis, "box" if box_stage == 1 else "")
 	var verts := PackedVector3Array(); var cols := PackedColorArray()
 	var c: Color = PAL[cur_col]
 	if mode == "erase": c = Color(1, 0.2, 0.2)
 	c.a = 0.55
+	var set := {}
+	for p in px: set[p] = true
 	var n := 0
-	for p in cells:
+	var bs := float(brush)
+	for p in px:
 		n += 1
-		if n > 30000: break
-		for f in 6: _quad(verts, cols, Vector3(p), f, c)
+		if n > 60000: break
+		var pv := Vector3(p) * bs
+		for f in 6:
+			if set.has(p + DIRS[f]): continue
+			_quad(verts, cols, pv, f, c * SHADE[f] if true else c, bs)
+	for i in cols.size(): cols[i].a = 0.55
 	if verts.is_empty(): ghost.mesh = null; return
 	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = verts; arr[Mesh.ARRAY_COLOR] = cols
 	var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); am.surface_set_material(0, ghost_mat)
@@ -1073,7 +1125,7 @@ func _selftest() -> void:
 	_new_gun(); mirror = false; depth = 1; filled = true; mode = "add"; brush = 1
 	tool = "rect"; drag_sign = 1; drag_surf = false; act = {}; _apply(_shape_cells(Vector3i(0, 0, 0), Vector3i(0, 9, -9), 0)); _commit()
 	var n1 := vox.size()
-	drag_surf = true; drag_sign = 1; tool = "line"; act = {}
+	drag_surf = true; drag_sign = 1; tool = "line"; drag_axis = 0; _build_surface_map(); act = {}
 	_apply(_shape_cells(Vector3i(5, 2, 0), Vector3i(5, 2, -9), 0)); _commit()
 	print("plate 100 -> ", n1, "  surface line on it adds 10 at x=1: ", vox.size() - n1, " ", vox.has(Vector3i(1, 2, -5)))
 	box_h = 4; act = {}; _apply(_shape_cells(Vector3i(1, 0, 0), Vector3i(1, 2, -2), 0, "box")); _commit()
@@ -1219,6 +1271,10 @@ func _toggle_anim() -> void:
 
 func _process(dt: float) -> void:
 	if test_mode: _test_process(dt); return
+	if pending_mouse != null:
+		var pm: Vector2 = pending_mouse
+		pending_mouse = null
+		_move(pm)
 	if anim_mode and playing:
 		var prev := anim_t
 		anim_t += dt
@@ -1852,4 +1908,34 @@ func _rangetest() -> void:
 		get_viewport().get_texture().get_image().save_png("/tmp/rt_ads.png")
 	_exit_test()
 	print("back in editor, chunks ", chunks.size(), " gun parent ", gun_root.get_parent().name)
+	get_tree().quit()
+
+
+func _perftest() -> void:
+	_read_vxf("res://examples/m4.vxf")
+	var t := Time.get_ticks_usec()
+	for i in 100: _cast(Vector3(300, 10, -20), Vector3(-1, 0, 0.01).normalized())
+	print("raycast hit x100: %.1f ms" % ((Time.get_ticks_usec() - t) / 1000.0))
+	t = Time.get_ticks_usec()
+	for i in 100: _cast(Vector3(300, 300, -20), Vector3(-1, 0.2, 0.01).normalized())
+	print("raycast miss x100: %.1f ms" % ((Time.get_ticks_usec() - t) / 1000.0))
+	mode = "add"; drag_axis = 0; drag_sign = 1; drag_surf = true; stick = true; tool = "rect"; mirror = true; depth = 1
+	t = Time.get_ticks_usec(); _build_surface_map()
+	print("surface map (once per drag): %.1f ms" % ((Time.get_ticks_usec() - t) / 1000.0))
+	drag_start = Vector3i(8, -10, 0)
+	t = Time.get_ticks_usec()
+	for i in 10:
+		drag_end = Vector3i(8, 10 + i, -60); _show_preview()
+	print("rect 21x61 preview per mouse move: %.1f ms" % ((Time.get_ticks_usec() - t) / 10000.0))
+	tool = "pencil"; act = {}
+	t = Time.get_ticks_usec()
+	for i in 30: _apply(_shape_cells(Vector3i(8, i - 10, -i), Vector3i(8, i - 9, -i - 1), 0, "line"))
+	print("pencil drag step (apply + remesh): %.1f ms" % ((Time.get_ticks_usec() - t) / 30000.0))
+	brush = 4; tool = "rect"; drag_start = Vector3i(2, -3, 0); _build_surface_map()
+	t = Time.get_ticks_usec()
+	for i in 10:
+		drag_end = Vector3i(2, 3, -15 - i); _show_preview()
+	print("pixel size 4 rect preview: %.1f ms" % ((Time.get_ticks_usec() - t) / 10000.0))
+	t = Time.get_ticks_usec(); act = {}; _apply(_shape_cells(drag_start, drag_end, 0)); _commit()
+	print("pixel size 4 rect apply: %.1f ms" % ((Time.get_ticks_usec() - t) / 1000.0))
 	get_tree().quit()
