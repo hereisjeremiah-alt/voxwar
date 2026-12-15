@@ -1,6 +1,6 @@
 {
-  "build": 14,
+  "build": 15,
   "file": "BattleSandbox.zip",
-  "notes": "Physics-based vehicle driving, KTO Rosomak replaces BTR, taller tracks and a new Humvee, Teardown-style collapse with structural integrity, destructible bridges, cliffs and rock terrain, spawn pads, napalm flamethrower, soft smoke/fire effects, new engine sounds, uniform troops, tabbed settings",
-  "version": "1.14.0"
+  "notes": "Placeable sandbag & HESCO cover (walls, MG nest, bunker, 2-high HESCO, fighting position, Jersey barriers) plus fortifications around the map; vehicles crush through walls, buildings and cover; smarter vehicle AI (roles, standoff ranges, obstacle-aware steering, shoot-and-scoot, no friendly fire)",
+  "version": "1.15.0"
 }
