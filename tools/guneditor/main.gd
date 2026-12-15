@@ -12,7 +12,9 @@ const SHADE := [0.80, 0.80, 1.0, 0.55, 0.68, 0.90]
 
 var PAL := []
 var vox := {}                      # Vector3i -> colour | part << 8
-var chunks := {}                   # Vector3i -> MeshInstance3D
+var chunks := {}                   # Vector4i(chunk, part) -> MeshInstance3D
+var gun_root: Node3D
+var part_nodes := []
 var dirty := {}
 var mat: StandardMaterial3D
 var ghost_mat: StandardMaterial3D
@@ -109,12 +111,15 @@ func _ready() -> void:
 	cam.near = 0.5
 	cam.far = 6000.0
 	add_child(cam)
+	gun_root = Node3D.new(); add_child(gun_root)
+	for i in 4:
+		var pn := Node3D.new(); gun_root.add_child(pn); part_nodes.append(pn)
 	ghost = MeshInstance3D.new(); add_child(ghost)
 	hover_box = MeshInstance3D.new(); add_child(hover_box)
 	grid_mesh = MeshInstance3D.new(); add_child(grid_mesh)
 	guide_mesh = MeshInstance3D.new(); add_child(guide_mesh)
-	muzzle_mi = _marker_mesh(Color(1, 0.15, 0.1)); add_child(muzzle_mi)
-	eject_mi = _marker_mesh(Color(1, 0.85, 0.1)); add_child(eject_mi)
+	muzzle_mi = _marker_mesh(Color(1, 0.15, 0.1)); gun_root.add_child(muzzle_mi)
+	eject_mi = _marker_mesh(Color(1, 0.85, 0.1)); gun_root.add_child(eject_mi)
 	_build_ui()
 	_build_guides()
 	_rebuild_grid()
@@ -178,6 +183,8 @@ func _build_ui() -> void:
 		for f in names: example_pick.add_item(f.get_basename())
 	example_pick.item_selected.connect(_open_example)
 
+	var ab := _btn(v, "ANIMATE RELOAD  (Tab)", _toggle_anim, "Open the reload animator")
+	ab.add_theme_color_override("font_color", Color(0.5, 1, 0.6))
 	_hdr(v, "TOOLS")
 	var tg := GridContainer.new(); tg.columns = 2; v.add_child(tg)
 	for t in [["pencil", "Pencil (B)"], ["line", "Line (L)"], ["rect", "Rectangle (R)"], ["circle", "Circle (C)"],
@@ -236,6 +243,7 @@ func _build_ui() -> void:
 	var bar := PanelContainer.new(); bar.anchor_top = 1.0; bar.anchor_bottom = 1.0; bar.anchor_right = 1.0; bar.offset_top = -28; ui.add_child(bar)
 	status = Label.new(); bar.add_child(status)
 	_set_tool("pencil"); _set_mode("add"); _set_col(1)
+	_build_anim_ui()
 
 func _set_tool(t: String) -> void:
 	tool = t
@@ -347,6 +355,16 @@ func _key(k: InputEventKey) -> void:
 			KEY_Y: _redo()
 			KEY_S: _save()
 		return
+	if k.keycode == KEY_TAB: _toggle_anim(); return
+	if anim_mode:
+		match k.keycode:
+			KEY_SPACE: _play_toggle()
+			KEY_K: _set_key()
+			KEY_DELETE: _del_key()
+			KEY_COMMA: _step_key(-1)
+			KEY_PERIOD: _step_key(1)
+		if k.keycode in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_F]: pass
+		else: return
 	match k.keycode:
 		KEY_B: _set_tool("pencil")
 		KEY_L: _set_tool("line")
@@ -470,6 +488,7 @@ func _shape_cells(a: Vector3i, b: Vector3i, axis: int) -> Array:
 	return out
 
 func _press(at: Vector2) -> void:
+	if anim_mode: return
 	var t = _target(at)
 	if t == null: return
 	var cell: Vector3i = t["cell"]
@@ -602,7 +621,8 @@ func _flush() -> void:
 	dirty.clear()
 
 func _build_chunk(ck: Vector3i) -> void:
-	var verts := PackedVector3Array(); var cols := PackedColorArray()
+	var vs := [PackedVector3Array(), PackedVector3Array(), PackedVector3Array(), PackedVector3Array()]
+	var cs := [PackedColorArray(), PackedColorArray(), PackedColorArray(), PackedColorArray()]
 	var base := ck * CH
 	for x in CH:
 		for y in CH:
@@ -611,26 +631,30 @@ func _build_chunk(ck: Vector3i) -> void:
 				if not vox.has(p): continue
 				var v: int = vox[p]
 				var col: Color = PAL[v & 255]
-				var part := v >> 8
+				var part: int = clampi(v >> 8, 0, 3)
 				for f in 6:
-					if vox.has(p + DIRS[f]): continue
+					var nb: int = vox.get(p + DIRS[f], 0)
+					if nb != 0 and (nb >> 8) == part: continue
 					var c: Color = col * SHADE[f]
 					if part == 1: c = c.lerp(Color(0.2, 0.35, 1.0), 0.12)
 					elif part == 2: c = c.lerp(Color(1.0, 0.3, 0.2), 0.12)
 					elif part == 3: c = c.lerp(Color(0.3, 1.0, 0.3), 0.12)
 					c.a = 1.0
-					_quad(verts, cols, Vector3(p), f, c)
-	var mi: MeshInstance3D = chunks.get(ck)
-	if verts.is_empty():
-		if mi: mi.queue_free(); chunks.erase(ck)
-		return
-	if mi == null:
-		mi = MeshInstance3D.new(); add_child(mi); chunks[ck] = mi
-	var arr := []; arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = verts; arr[Mesh.ARRAY_COLOR] = cols
-	var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	am.surface_set_material(0, mat)
-	mi.mesh = am
+					_quad(vs[part], cs[part], Vector3(p), f, c)
+	for part in 4:
+		var key := Vector4i(ck.x, ck.y, ck.z, part)
+		var mi: MeshInstance3D = chunks.get(key)
+		var verts: PackedVector3Array = vs[part]
+		if verts.is_empty():
+			if mi: mi.queue_free(); chunks.erase(key)
+			continue
+		if mi == null:
+			mi = MeshInstance3D.new(); part_nodes[part].add_child(mi); chunks[key] = mi
+		var arr := []; arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = verts; arr[Mesh.ARRAY_COLOR] = cs[part]
+		var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		am.surface_set_material(0, mat)
+		mi.mesh = am
 
 func _quad(verts: PackedVector3Array, cols: PackedColorArray, p: Vector3, f: int, c: Color) -> void:
 	var q: Array
@@ -724,6 +748,7 @@ func _update_markers() -> void:
 # ------------------------------------------------------------------ files (.vxf - the game's own format)
 func _new_gun() -> void:
 	vox.clear(); muzzle = null; eject = null; undo_stack.clear(); redo_stack.clear()
+	_anim_load(null)
 	gun_name = "my_gun"; name_edit.text = gun_name
 	_rebuild_all(); _update_markers(); _frame()
 	_set_status("New gun.")
@@ -760,6 +785,8 @@ func _write_vxf(path: String) -> int:
 	if eject != null:
 		meta["eject"] = [(eject.x + 0.5) * VS_CM, (eject.y + 0.5) * VS_CM, (eject.z + 0.5) * VS_CM]
 		meta["eject_dir"] = [1.0, 0.5, 0.1] if eject.x >= 0 else [-1.0, 0.5, 0.1]
+	if not keys.is_empty() or not events.is_empty():
+		meta["reload"] = _anim_meta()
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null: return FileAccess.get_open_error()
 	var js := JSON.stringify(meta).to_utf8_buffer()
@@ -810,6 +837,7 @@ func _read_vxf(path: String) -> bool:
 	if meta is Dictionary:
 		if meta.has("muzzle"): muzzle = _cell_of(meta["muzzle"])
 		if meta.has("eject"): eject = _cell_of(meta["eject"])
+	_anim_load(meta.get("reload") if meta is Dictionary else null)
 	undo_stack.clear(); redo_stack.clear(); dirty_file = false
 	_rebuild_all(); _update_markers(); _frame()
 	return true
@@ -871,6 +899,12 @@ func _selftest() -> void:
 	muzzle = Vector3i(0, 0, -30); eject = Vector3i(4, 2, -5)
 	_write_vxf("/tmp/ge_test2.vxf"); _read_vxf("/tmp/ge_test2.vxf")
 	print("markers after reload ", muzzle, " ", eject, " voxels ", vox.size(), " chunks ", chunks.size())
+	_toggle_anim()
+	anim_t = 0.0; pose = _zero_pose(); _set_key()
+	anim_t = 1.0; pose = _zero_pose(); pose["mag_y"] = -10.0; pose["mag_visible"] = 0.0; pose["bolt"] = 1.0; _set_key()
+	events.append([0.3, "mag_out"])
+	_write_vxf("/tmp/ge_test3.vxf"); _read_vxf("/tmp/ge_test3.vxf")
+	print("anim keys after reload ", keys.size(), " sounds ", events.size(), " mid pose mag_y ", _pose_at(0.5)["mag_y"])
 	get_tree().quit()
 
 
@@ -880,3 +914,282 @@ func _shot() -> void:
 	for i in 10: await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png("/tmp/ge_shot.png")
 	get_tree().quit()
+
+
+# ================================================================== reload animator
+# A pose = gun move/turn, magazine move/turn/visible, bolt/slide travel, extra-part (cylinder) move/turn.
+# Keys store whole poses at times; in between, every value eases smoothly from one key to the next.
+const CHANS := ["gun_x", "gun_y", "gun_z", "gun_pitch", "gun_yaw", "gun_roll",
+	"mag_x", "mag_y", "mag_z", "mag_pitch", "mag_yaw", "mag_roll", "mag_visible",
+	"bolt",
+	"ext_x", "ext_y", "ext_z", "ext_pitch", "ext_yaw", "ext_roll"]
+const CHAN_LABEL := {"gun_x": "Move right", "gun_y": "Move up", "gun_z": "Move back", "gun_pitch": "Tilt up", "gun_yaw": "Turn left", "gun_roll": "Roll",
+	"mag_x": "Move right", "mag_y": "Move up", "mag_z": "Move back", "mag_pitch": "Tilt", "mag_yaw": "Turn", "mag_roll": "Roll",
+	"ext_x": "Move right", "ext_y": "Move up", "ext_z": "Move back", "ext_pitch": "Tilt", "ext_yaw": "Turn", "ext_roll": "Spin / swing"}
+const SOUNDS := ["mag_out", "mag_in", "mag_slap", "pouch", "bolt_back", "bolt_fwd", "bolt_up", "bolt_down", "slide", "slide_fwd", "pump_back", "pump_fwd",
+	"cyl_open", "cyl_close", "eject", "shell", "clip", "clip_out", "cover_open", "cover_close", "belt", "button", "rocket_in", "wind"]
+
+var anim_mode := false
+var keys := []                     # [{t, p}] sorted by t
+var events := []                   # [[t, sound]]
+var anim_len := 2.5
+var anim_t := 0.0
+var playing := false
+var auto_key := true
+var pose := {}
+var bolt_travel := 6.0             # cm the bolt/slide moves at "bolt = 1"
+var bolt_axis := 0                 # 0 back (+z), 1 forward, 2 up, 3 right
+var anim_panel: PanelContainer
+var time_slider: HSlider
+var time_label: Label
+var len_spin: SpinBox
+var play_btn: Button
+var key_strip: Control
+var chan_ctl := {}
+var event_list: ItemList
+var sound_pick: OptionButton
+var updating_ui := false
+
+func _zero_pose() -> Dictionary:
+	var p := {}
+	for c in CHANS: p[c] = 0.0
+	p["mag_visible"] = 1.0
+	return p
+
+func _build_anim_ui() -> void:
+	pose = _zero_pose()
+	anim_panel = PanelContainer.new()
+	anim_panel.anchor_top = 1.0; anim_panel.anchor_bottom = 1.0; anim_panel.anchor_right = 1.0
+	anim_panel.offset_left = 292; anim_panel.offset_top = -300; anim_panel.offset_bottom = -30
+	anim_panel.visible = false
+	ui.add_child(anim_panel)
+	var v := VBoxContainer.new(); anim_panel.add_child(v)
+	# transport row
+	var r1 := HBoxContainer.new(); v.add_child(r1)
+	play_btn = _btn(r1, "Play (Space)", _play_toggle)
+	_btn(r1, "|< Prev key (,)", _step_key.bind(-1)); _btn(r1, "Next key (.) >|", _step_key.bind(1))
+	_btn(r1, "SET KEY (K)", _set_key, "Store the current pose at this time")
+	_btn(r1, "Delete key (Del)", _del_key)
+	var ak := CheckBox.new(); ak.text = "Auto key"; ak.button_pressed = auto_key; ak.focus_mode = Control.FOCUS_NONE
+	ak.tooltip_text = "Changing a value automatically stores a key at the current time"
+	ak.toggled.connect(func(on): auto_key = on); r1.add_child(ak)
+	var ll := Label.new(); ll.text = "   Length (s)"; r1.add_child(ll)
+	len_spin = SpinBox.new(); len_spin.min_value = 0.3; len_spin.max_value = 10; len_spin.step = 0.05; len_spin.value = anim_len
+	len_spin.value_changed.connect(func(x): anim_len = x; time_slider.max_value = x; key_strip.queue_redraw()); r1.add_child(len_spin)
+	_btn(r1, "Clear all", _anim_clear, "Remove every key and sound")
+	# time row
+	var r2 := HBoxContainer.new(); v.add_child(r2)
+	time_label = Label.new(); time_label.custom_minimum_size = Vector2(70, 0); r2.add_child(time_label)
+	var tv := VBoxContainer.new(); tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r2.add_child(tv)
+	time_slider = HSlider.new(); time_slider.min_value = 0; time_slider.max_value = anim_len; time_slider.step = 0.01
+	time_slider.focus_mode = Control.FOCUS_NONE
+	time_slider.value_changed.connect(func(x): if not updating_ui: anim_t = x; _apply_time())
+	tv.add_child(time_slider)
+	key_strip = Control.new(); key_strip.custom_minimum_size = Vector2(0, 18); key_strip.draw.connect(_draw_keys); tv.add_child(key_strip)
+	# channels
+	var r3 := HBoxContainer.new(); v.add_child(r3)
+	for grp in [["GUN  (cm / degrees)", ["gun_x", "gun_y", "gun_z", "gun_pitch", "gun_yaw", "gun_roll"]],
+			["MAGAZINE", ["mag_x", "mag_y", "mag_z", "mag_pitch", "mag_yaw", "mag_roll"]],
+			["EXTRA PART (cylinder etc.)", ["ext_x", "ext_y", "ext_z", "ext_pitch", "ext_yaw", "ext_roll"]]]:
+		var gv := VBoxContainer.new(); r3.add_child(gv); _hdr(gv, grp[0])
+		var gg := GridContainer.new(); gg.columns = 2; gv.add_child(gg)
+		for c in grp[1]:
+			var l := Label.new(); l.text = CHAN_LABEL[c]; gg.add_child(l)
+			var sp := SpinBox.new(); sp.min_value = -360 if ("pitch" in c or "yaw" in c or "roll" in c) else -60; sp.max_value = -sp.min_value
+			sp.step = 0.25 if not ("pitch" in c or "yaw" in c or "roll" in c) else 1.0; sp.custom_minimum_size = Vector2(90, 0)
+			sp.value_changed.connect(_chan_changed.bind(c)); gg.add_child(sp); chan_ctl[c] = sp
+		if grp[1][0] == "mag_x":
+			var vis := CheckBox.new(); vis.text = "Magazine visible"; vis.button_pressed = true; vis.focus_mode = Control.FOCUS_NONE
+			vis.toggled.connect(func(on): _chan_changed(1.0 if on else 0.0, "mag_visible")); gv.add_child(vis); chan_ctl["mag_visible"] = vis
+	var bv := VBoxContainer.new(); r3.add_child(bv); _hdr(bv, "BOLT / SLIDE")
+	var bl := Label.new(); bl.text = "Pulled back (0 = closed, 1 = fully back)"; bl.add_theme_font_size_override("font_size", 11); bv.add_child(bl)
+	var bs := HSlider.new(); bs.min_value = 0; bs.max_value = 1; bs.step = 0.01; bs.custom_minimum_size = Vector2(200, 0); bs.focus_mode = Control.FOCUS_NONE
+	bs.value_changed.connect(_chan_changed.bind("bolt")); bv.add_child(bs); chan_ctl["bolt"] = bs
+	var th := HBoxContainer.new(); bv.add_child(th)
+	var tl := Label.new(); tl.text = "Travel (cm)"; th.add_child(tl)
+	var ts := SpinBox.new(); ts.min_value = 0.5; ts.max_value = 30; ts.step = 0.25; ts.value = bolt_travel
+	ts.value_changed.connect(func(x): bolt_travel = x; _apply_pose()); th.add_child(ts); chan_ctl["_travel"] = ts
+	var dp := OptionButton.new(); for d in ["Moves back", "Moves forward", "Moves up", "Moves right"]: dp.add_item(d)
+	dp.item_selected.connect(func(i): bolt_axis = i; _apply_pose()); bv.add_child(dp); chan_ctl["_axis"] = dp
+	# sounds
+	var sv := VBoxContainer.new(); sv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r3.add_child(sv); _hdr(sv, "SOUNDS")
+	var sh := HBoxContainer.new(); sv.add_child(sh)
+	sound_pick = OptionButton.new(); for snd in SOUNDS: sound_pick.add_item(snd)
+	sh.add_child(sound_pick)
+	_btn(sh, "Add at this time", _add_event)
+	event_list = ItemList.new(); event_list.custom_minimum_size = Vector2(0, 110); sv.add_child(event_list)
+	event_list.item_activated.connect(func(i): events.remove_at(i); _refresh_events())
+	var eh := Label.new(); eh.text = "Double-click a sound to remove it"; eh.add_theme_font_size_override("font_size", 11); sv.add_child(eh)
+	_pose_to_ui()
+
+func _toggle_anim() -> void:
+	anim_mode = not anim_mode
+	anim_panel.visible = anim_mode
+	playing = false; play_btn.text = "Play (Space)"
+	if anim_mode:
+		ghost.mesh = null; hover_box.mesh = null
+		_apply_time()
+		_set_status("Reload animator: pick a time, change values (auto-key stores them), press Space to play.  Tab returns to building.")
+	else:
+		pose = _zero_pose(); _apply_pose()
+		_set_status("Back to building.")
+
+func _process(dt: float) -> void:
+	if anim_mode and playing:
+		var prev := anim_t
+		anim_t += dt
+		if anim_t >= anim_len: anim_t = 0.0; prev = -1.0
+		for e in events:
+			if e[0] > prev and e[0] <= anim_t: _set_status("♪ " + e[1] + "  at %.2f s" % e[0])
+		_apply_time()
+
+func _play_toggle() -> void:
+	playing = not playing
+	play_btn.text = "Pause (Space)" if playing else "Play (Space)"
+	if playing and anim_t >= anim_len - 0.01: anim_t = 0.0
+
+func _ease(a: float) -> float:
+	return a * a * (3.0 - 2.0 * a)
+
+func _pose_at(t: float) -> Dictionary:
+	if keys.is_empty(): return _zero_pose()
+	if t <= keys[0]["t"]: return keys[0]["p"].duplicate()
+	if t >= keys[-1]["t"]: return keys[-1]["p"].duplicate()
+	for i in range(keys.size() - 1):
+		var a: Dictionary = keys[i]; var b: Dictionary = keys[i + 1]
+		if t >= a["t"] and t <= b["t"]:
+			var f := _ease((t - a["t"]) / max(b["t"] - a["t"], 1e-4))
+			var p := {}
+			for c in CHANS:
+				var va: float = a["p"].get(c, 0.0); var vb: float = b["p"].get(c, 0.0)
+				p[c] = lerp(va, vb, f) if c != "mag_visible" else (va if f < 1.0 else vb)
+			return p
+	return _zero_pose()
+
+func _apply_time() -> void:
+	pose = _pose_at(anim_t)
+	_apply_pose()
+	_pose_to_ui()
+
+func _pose_to_ui() -> void:
+	updating_ui = true
+	if time_slider: time_slider.value = anim_t
+	if time_label: time_label.text = "%.2f s" % anim_t
+	for c in CHANS:
+		if not chan_ctl.has(c): continue
+		if c == "mag_visible": chan_ctl[c].set_pressed_no_signal(pose[c] > 0.5)
+		else: chan_ctl[c].set_value_no_signal(pose[c])
+	updating_ui = false
+	if key_strip: key_strip.queue_redraw()
+
+func _chan_changed(x: float, c: String) -> void:
+	if updating_ui: return
+	pose[c] = x
+	_apply_pose()
+	if auto_key: _set_key()
+
+func _set_key() -> void:
+	for k in keys:
+		if abs(k["t"] - anim_t) < 0.02:
+			k["p"] = pose.duplicate(); dirty_file = true; key_strip.queue_redraw(); return
+	keys.append({"t": anim_t, "p": pose.duplicate()})
+	keys.sort_custom(func(a, b): return a["t"] < b["t"])
+	dirty_file = true
+	key_strip.queue_redraw()
+
+func _del_key() -> void:
+	for i in keys.size():
+		if abs(keys[i]["t"] - anim_t) < 0.02:
+			keys.remove_at(i); dirty_file = true; _apply_time(); return
+
+func _step_key(d: int) -> void:
+	var best = null
+	for k in keys:
+		var t: float = k["t"]
+		if d > 0 and t > anim_t + 0.005 and (best == null or t < best): best = t
+		if d < 0 and t < anim_t - 0.005 and (best == null or t > best): best = t
+	if best != null: anim_t = best; _apply_time()
+
+func _anim_clear() -> void:
+	keys.clear(); events.clear(); anim_t = 0.0; dirty_file = true; _refresh_events(); _apply_time()
+
+func _add_event() -> void:
+	events.append([snappedf(anim_t, 0.01), SOUNDS[sound_pick.selected]])
+	events.sort_custom(func(a, b): return a[0] < b[0])
+	dirty_file = true
+	_refresh_events()
+
+func _refresh_events() -> void:
+	if event_list == null: return
+	event_list.clear()
+	for e in events: event_list.add_item("%.2f s   %s" % [e[0], e[1]])
+	if key_strip: key_strip.queue_redraw()
+
+func _draw_keys() -> void:
+	var w := key_strip.size.x; var h := key_strip.size.y
+	key_strip.draw_rect(Rect2(0, 0, w, h), Color(0, 0, 0, 0.3))
+	for k in keys:
+		var x: float = k["t"] / anim_len * w
+		key_strip.draw_colored_polygon(PackedVector2Array([Vector2(x, 2), Vector2(x + 5, h / 2), Vector2(x, h - 2), Vector2(x - 5, h / 2)]), Color(1, 0.8, 0.2))
+	for e in events:
+		var x: float = e[0] / anim_len * w
+		key_strip.draw_line(Vector2(x, 0), Vector2(x, h), Color(0.4, 0.8, 1.0), 2)
+	var xt := anim_t / anim_len * w
+	key_strip.draw_line(Vector2(xt, 0), Vector2(xt, h), Color(1, 0.3, 0.3), 2)
+
+# pivots in voxel units: the gun turns about the origin (above the trigger); the magazine about the top-centre of
+# its own voxels; the extra part about its own centre (for a cylinder: put the spin on "Spin / swing")
+func _part_box(part: int) -> AABB:
+	var mn := Vector3(1e9, 1e9, 1e9); var mx := -mn; var any := false
+	for k in vox:
+		if (vox[k] >> 8) == part:
+			mn = mn.min(Vector3(k)); mx = mx.max(Vector3(k) + Vector3.ONE); any = true
+	return AABB(mn, mx - mn) if any else AABB()
+
+var _box_cache := {}
+func _apply_pose() -> void:
+	if pose.is_empty(): return
+	var C := 1.0 / VS_CM   # cm -> voxel units
+	var gb := Basis.from_euler(Vector3(deg_to_rad(pose["gun_pitch"]), deg_to_rad(pose["gun_yaw"]), deg_to_rad(pose["gun_roll"])))
+	gun_root.transform = Transform3D(gb, Vector3(pose["gun_x"], pose["gun_y"], pose["gun_z"]) * C)
+	if not anim_mode or not _box_cache.has("v") or _box_cache["v"] != vox.size():
+		_box_cache = {"v": vox.size(), "mag": _part_box(1), "ext": _part_box(3)}
+	var mb: AABB = _box_cache["mag"]
+	var mp := Vector3(mb.position.x + mb.size.x / 2, mb.end.y, mb.position.z + mb.size.z / 2)
+	var mbas := Basis.from_euler(Vector3(deg_to_rad(pose["mag_pitch"]), deg_to_rad(pose["mag_yaw"]), deg_to_rad(pose["mag_roll"])))
+	part_nodes[1].transform = Transform3D(mbas, Vector3(pose["mag_x"], pose["mag_y"], pose["mag_z"]) * C + mp - mbas * mp)
+	part_nodes[1].visible = pose["mag_visible"] > 0.5
+	var dirv: Vector3 = [Vector3(0, 0, 1), Vector3(0, 0, -1), Vector3(0, 1, 0), Vector3(1, 0, 0)][bolt_axis]
+	part_nodes[2].transform = Transform3D(Basis(), dirv * pose["bolt"] * bolt_travel * C)
+	var eb: AABB = _box_cache["ext"]
+	var ep := eb.get_center()
+	var ebas := Basis.from_euler(Vector3(deg_to_rad(pose["ext_pitch"]), deg_to_rad(pose["ext_yaw"]), deg_to_rad(pose["ext_roll"])))
+	part_nodes[3].transform = Transform3D(ebas, Vector3(pose["ext_x"], pose["ext_y"], pose["ext_z"]) * C + ep - ebas * ep)
+
+func _anim_meta() -> Dictionary:
+	var ks := []
+	for k in keys:
+		var p := {}
+		for c in CHANS: p[c] = snappedf(k["p"].get(c, 0.0), 0.001)
+		ks.append({"t": snappedf(k["t"], 0.001), "p": p})
+	return {"length": anim_len, "keys": ks, "sounds": events, "bolt_travel_cm": bolt_travel,
+		"bolt_dir": ["back", "forward", "up", "right"][bolt_axis], "ease": "smoothstep"}
+
+func _anim_load(m) -> void:
+	keys = []; events = []; anim_t = 0.0; anim_len = 2.5; bolt_travel = 6.0; bolt_axis = 0
+	if m is Dictionary:
+		anim_len = float(m.get("length", 2.5))
+		for k in m.get("keys", []):
+			var p := _zero_pose()
+			for c in k.get("p", {}): p[c] = float(k["p"][c])
+			keys.append({"t": float(k["t"]), "p": p})
+		for e in m.get("sounds", []): events.append([float(e[0]), str(e[1])])
+		bolt_travel = float(m.get("bolt_travel_cm", 6.0))
+		bolt_axis = max(0, ["back", "forward", "up", "right"].find(str(m.get("bolt_dir", "back"))))
+	if len_spin:
+		len_spin.set_value_no_signal(anim_len); time_slider.max_value = anim_len
+		chan_ctl["_travel"].set_value_no_signal(bolt_travel); chan_ctl["_axis"].select(bolt_axis)
+	_box_cache = {}
+	pose = _zero_pose()
+	if gun_root: _apply_pose()
+	_refresh_events(); _pose_to_ui()
