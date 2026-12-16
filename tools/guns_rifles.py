@@ -702,7 +702,8 @@ def fal():
     g.side([(-3.4, rf), (1.6, rf), (2.2, rf + 3.0), (2.2, rr - 3.0), (1.7, rr), (-3.4, rr)], -1.45, 1.45, BLK)
     g.box(-1.55, 1.55, -1.6, 0.4, rf + 2.0, rr - 1.0, BLK)                               # side flats (the machining step)
     g.sub("box", -1.7, -1.5, -1.3, 0.1, rf + 3.0, rr - 2.0); g.sub("box", 1.5, 1.7, -1.3, 0.1, rf + 3.0, rr - 2.0)
-    g.box(-1.3, 1.3, 2.2, 2.7, rf + 9.0, rr - 0.6, BLK)                                  # dust cover
+    g.cyl("z", 0, 1.9, 1.3, rf + 9.0, rr - 0.6, BLK, segs=40)                             # rounded top cover
+    g.sub("box", -2, 2, -1, 1.9, rf + 8.9, rr - 0.5)
     for zz in (rf + 11.0, rf + 13.0, rf + 15.0): g.paint("box", -1.4, 1.4, 2.6, 2.8, zz, zz + 0.4, col=GRY)
     g.sub("box", 1.0, 2.0, -0.6, 1.4, rf + 9.5, rf + 16.0)                              # ejection port (right)
     g.box(1.2, 1.6, 1.4, 2.0, rf + 9.0, rf + 16.5, BLK)                                  # brass deflector lip
@@ -716,10 +717,13 @@ def fal():
     g.box(-1.9, -1.75, -2.4, -1.6, rf + 20.0, rf + 22.4, STEEL)
     g.cyl("x", -4.4, rr - 6.5, 0.45, -1.7, 1.7, STEEL)                                    # takedown pin
     # rear sight: folding aperture on the back of the receiver
-    g.side([(1.7, rr - 4.0), (2.4, rr - 4.0), (2.4, rr - 1.0), (1.7, rr - 0.6)], -1.2, 1.2, BLK)
-    aperture(g, rr - 2.0, 2.4, line, BLK, r=0.42)
-    g.box(-1.6, -1.3, line - 1.5, line + 0.9, rr - 2.4, rr - 1.6, BLK)                   # protective ears
-    g.box(1.3, 1.6, line - 1.5, line + 0.9, rr - 2.4, rr - 1.6, BLK)
+    # rear sight: a low sliding base on the top cover and a thin folding aperture leaf between two small ears
+    g.side([(2.2, rr - 4.6), (2.9, rr - 4.2), (2.9, rr - 0.8), (2.2, rr - 0.6)], -0.85, 0.85, BLK)
+    g.cyl("x", 3.1, rr - 2.0, 0.45, -0.95, 0.95, BLK, segs=24)                          # leaf hinge
+    g.side([(2.9, rr - 2.25), (line + 0.55, rr - 2.15), (line + 0.75, rr - 2.0), (line + 0.55, rr - 1.85), (2.9, rr - 1.75)], -0.62, 0.62, BLK)
+    g.sub("cyl", "z", 0, line, 0.45, rr - 3, rr - 1)                                     # the peep hole
+    for sx in (-1, 1):
+        g.side([(2.9, rr - 2.9), (line + 0.5, rr - 2.5), (line + 0.5, rr - 1.5), (2.9, rr - 1.1)], sx * 0.75, sx * 0.95, BLK)   # ears
     # carry handle folded down on the left side
     g.box(-2.0, -1.6, -0.4, 0.4, rf + 0.5, rf + 7.0, BLK)
     g.box(-2.6, -2.0, -0.8, 0.8, rf + 1.0, rf + 6.5, BLK)

@@ -1,6 +1,6 @@
 {
-  "build": 36,
+  "build": 37,
   "file": "VoxWar.zip",
-  "version": "1.32.0",
-  "notes": "New Scenario picker: map size (small to extra extra large), rivers, river forks, crossing rivers. FN FAL. Q/E lean, see your feet, footsteps. H slow motion (speed in settings). Gore stumps. Sun lens flare. Explosion light + glare. Real underwater distortion and murk. Command post (placeable objective, flag, Target Command Posts toggle). Sticky spawn pads, MMB delete, random troop/vehicle pads, enemies destroy pads. Experimental UI remake. Fixed walls showing inside windows."
+  "version": "1.33.0",
+  "notes": "FAL full auto, cleaner FAL sights. Bridges: smooth earth ramps instead of voxel steps, no block masses, and every land mass is reachable on foot (footbridges added where needed). Troops route around holes in bridge decks, smoother walking (no zig-zag), climb what the route map sends them up. Large battles: soldiers drawn instanced (~10x fewer draw calls). Fixed the chimney sitting behind house side windows (the wall in the window). Experimental UI remake: new main menu and pause layouts, capsule controls, grid backdrop removed."
 }
