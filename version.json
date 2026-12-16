@@ -1,6 +1,6 @@
 {
-  "build": 39,
+  "build": 40,
   "file": "VoxWar.zip",
-  "version": "1.35.0",
+  "version": "1.36.0",
   "notes": "FN FAL remade from the real rifle (proportions, sights, handguard, receiver, black furniture). Shotgun aiming fixed (look down the rib, no camera in the stock). Realistic ragdolls (stiff joints, shots push bodies). B: over-the-shoulder bodycam view. Sprint-fire (less accurate). Gun tucks in near walls. Troops step up taller voxel steps and over small holes, shoot through walls blocking their way; tanks blast through obstacles. 5 new concrete buildings; placeable tank traps and tall/low concrete walls. UI remake: blurred menus with an animated red/blue hex frame, boxed command bar. ESC closes pause, U hides UI, F1 shows controls, score visible in first person. Grass removed under bridge ends; command post flag fixed."
 }

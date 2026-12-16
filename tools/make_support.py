@@ -1,0 +1,276 @@
+# Artillery, mortars and attack helicopters as destructible voxel data (same VXT1 format as make_vehicles.py).
+# Game-local axes: x = right, y = up, z = back (vehicles face -z).
+#   75 mm field gun, M777 155 mm howitzer, M224 60 mm mortar, M120 120 mm mortar: hull = carriage / baseplate,
+#   turret = the gun itself (the game traverses AND elevates it about the ring point).
+#   AH-64D Apache, AH-1W SuperCobra: hull = airframe, turret = main rotor (spun by the game);
+#   META coax = tail rotor hub (hull grid metres), muzzle = chin gun muzzle (hull grid metres).
+import sys, os, math, random
+src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "make_vehicles.py")).read()
+exec(src.split("# =========================================================================== T-72B3")[0])
+
+
+class Solid:
+    def __init__(self, main, alt=None, p=0.0):
+        self.main, self.alt, self.p = main, alt, p
+    def at(self, x, y, z):
+        if self.alt is not None and random.random() < self.p:
+            return self.alt
+        return self.main
+
+
+def line3(G, a, b, r, v):
+    """thick voxel line from a to b (voxel coords), radius r"""
+    n = int(max(abs(b[0] - a[0]), abs(b[1] - a[1]), abs(b[2] - a[2])) * 2) + 1
+    for i in range(n + 1):
+        t = i / n
+        x, y, z = (a[k] + (b[k] - a[k]) * t for k in range(3))
+        for dy in range(-int(r) - 1, int(r) + 2):
+            for dz in range(-int(r) - 1, int(r) + 2):
+                for dx in range(-int(r) - 1, int(r) + 2):
+                    if dx * dx + dy * dy + dz * dz <= r * r + 0.3:
+                        G.set(int(math.floor(x)) + dx, int(math.floor(y)) + dy, int(math.floor(z)) + dz, v)
+
+
+def wheel_x(G, x0, x1, yc, zc, r, hub=1.4):
+    for x in range(x0, x1):
+        for y in range(int(yc - r) - 1, int(yc + r) + 2):
+            for z in range(int(zc - r) - 1, int(zc + r) + 2):
+                d2 = (y + 0.5 - yc) ** 2 + (z + 0.5 - zc) ** 2
+                if d2 <= r * r:
+                    G.set(x, y, z, STEEL if d2 <= hub * hub else TYRE)
+
+
+# =========================================================================== 75 mm pack howitzer
+def gun75():
+    random.seed(301)
+    P = Solid(OD, RU2, 0.15)
+    W, L = 16, 40
+    H = VGrid(W, 10, L, P)
+    AZ = 14
+    wheel_x(H, 0, 2, 4, AZ, 4.0); wheel_x(H, W - 2, W, 4, AZ, 4.0)
+    H.box(2, W - 2, 3, 5, AZ - 1, AZ + 1, STEEL)                 # axle
+    H.box(4, W - 4, 3, 7, AZ - 4, AZ + 4)                        # carriage
+    line3(H, (5.5, 4.5, AZ + 3), (2.0, 1.0, L - 3), 1.0, "paint")    # split trails
+    line3(H, (10.5, 4.5, AZ + 3), (14.0, 1.0, L - 3), 1.0, "paint")
+    H.box(0, 4, 0, 3, L - 3, L - 1, SOOT); H.box(12, 16, 0, 3, L - 3, L - 1, SOOT)   # spades
+    H.box(6, 10, 5, 6, AZ + 2, AZ + 4, TEAM)
+    T = VGrid(14, 8, 36, P)
+    RX, RZ = 7, 22
+    T.box(4, 10, 0, 4, RZ - 6, RZ + 5)                           # cradle
+    T.cyl_z(RX, 2.5, 0.95, 0, RZ + 6, DGREY)                     # barrel
+    T.cyl_z(RX, 2.5, 1.3, 0, 2, SOOT)                            # muzzle
+    T.cyl_z(RX, 0.8, 0.8, RZ - 14, RZ + 3, "paint")               # recuperator under the barrel
+    T.box(5, 9, 1, 4, RZ + 4, RZ + 9, STEEL)                     # breech
+    T.box(3, 4, 1, 3, RZ - 2, RZ + 2, TEAM); T.box(10, 11, 1, 3, RZ - 2, RZ + 2, TEAM)
+    write_vxt("gun75", H, (W / 2 * VS, 0, L / 2 * VS), T, (RX * VS, 0, RZ * VS), (0, 5 * VS, (AZ - L / 2) * VS),
+              (RX * VS, 2.5 * VS, 0), (RX * VS, 2.5 * VS, 0), W / 2 * VS, L / 2 * VS)
+
+
+# =========================================================================== M777 155 mm howitzer
+def m777():
+    random.seed(302)
+    P = Paint("tan", 31)
+    W, L = 24, 76
+    H = VGrid(W, 14, L, P)
+    AZ = 30
+    wheel_x(H, 0, 3, 5, AZ, 5.0, 2.0); wheel_x(H, W - 3, W, 5, AZ, 5.0, 2.0)
+    H.box(3, W - 3, 4, 6, AZ - 1, AZ + 1, STEEL)
+    H.box(5, W - 5, 4, 11, AZ - 7, AZ + 6)                       # saddle / cradle mount (tall: the barrel clears the ground at high angle)
+    H.box(4, W - 4, 0, 3, AZ - 14, AZ - 9, DGREY)                # front firing platform
+    line3(H, (8.0, 6.0, AZ + 5), (3.0, 1.5, L - 4), 1.3, "paint")
+    line3(H, (16.0, 6.0, AZ + 5), (21.0, 1.5, L - 4), 1.3, "paint")
+    H.box(0, 6, 0, 4, L - 4, L - 1, SOOT); H.box(18, 24, 0, 4, L - 4, L - 1, SOOT)
+    H.box(8, 16, 11, 12, AZ - 2, AZ + 2, TEAM)
+    T = VGrid(20, 10, 64, P)
+    RX, RZ = 10, 46
+    T.box(6, 14, 0, 6, RZ - 10, RZ + 8)                          # cradle
+    T.cyl_z(7, 4.5, 1.0, RZ - 24, RZ + 6, "paint"); T.cyl_z(13, 4.5, 1.0, RZ - 24, RZ + 6, "paint")   # recoil cylinders
+    T.cyl_z(RX, 3, 1.35, 3, RZ + 10, DGREY)                      # 39-calibre barrel
+    T.cyl_z(RX, 3, 2.1, 0, 4, SOOT)                              # muzzle brake
+    T.box(7, 13, 1, 5, RZ + 6, RZ + 12, STEEL)                   # breech
+    T.box(5, 6, 1, 4, RZ - 4, RZ + 2, TEAM); T.box(14, 15, 1, 4, RZ - 4, RZ + 2, TEAM)
+    write_vxt("m777", H, (W / 2 * VS, 0, L / 2 * VS), T, (RX * VS, 0, RZ * VS), (0, 11 * VS, (AZ - L / 2) * VS),
+              (RX * VS, 3 * VS, 0), (RX * VS, 3 * VS, 0), W / 2 * VS, L / 2 * VS)
+
+
+# =========================================================================== mortars
+def mortar(name, W, L, plate_r, tube_len, tube_r, seed):
+    random.seed(seed)
+    P = Solid(OD, RU2, 0.1)
+    H = VGrid(W, 8, L, P)
+    cx, cz = W / 2, L - plate_r - 1
+    for z in range(L):
+        for x in range(W):
+            if (x + 0.5 - cx) ** 2 + (z + 0.5 - cz) ** 2 <= plate_r * plate_r:
+                H.set(x, 0, z, DGREY)
+    H.box(int(cx) - 1, int(cx) + 1, 1, 2, int(cz) - 1, int(cz) + 1, SOOT)       # ball socket
+    th = math.radians(60)
+    top = (cx, 1 + tube_len * 0.6 * math.sin(th), cz - tube_len * 0.6 * math.cos(th))
+    line3(H, (0.6, 0, top[2] - 3.5), top, 0.6, "paint")                         # bipod legs
+    line3(H, (W - 1.4, 0, top[2] - 3.5), top, 0.6, "paint")
+    line3(H, (1.5, 1.6, top[2] - 2.8), (W - 2.5, 1.6, top[2] - 2.8), 0.5, STEEL)  # spread chain / crossbar
+    H.box(int(cx) - 1, int(cx) + 1, int(top[1]) - 1, int(top[1]) + 1, int(top[2]) - 1, int(top[2]) + 1, STEEL)   # traverse mechanism
+    H.box(int(cx) - 1, int(cx) + 1, 0, 1, 0, 1, TEAM)
+    S = int(tube_r * 2) + 2
+    T = VGrid(S, S, tube_len + 1, P)
+    RX, RY, RZ = S / 2, S / 2, tube_len
+    T.cyl_z(RX, RY, tube_r, 0, tube_len, "paint")
+    T.cyl_z(RX, RY, tube_r + 0.4, tube_len - 1, tube_len + 1, SOOT)              # base cap
+    T.cyl_z(RX, RY, tube_r + 0.3, 0, 1, DGREY)
+    T.box(int(RX), int(RX) + 1, S - 1, S, tube_len // 2, tube_len // 2 + 2, TEAM)
+    write_vxt(name, H, (cx * VS, 0, cz * VS), T, (RX * VS, RY * VS, RZ * VS), (0, 1.5 * VS, 0),
+              (RX * VS, RY * VS, 0), (RX * VS, RY * VS, 0), W / 2 * VS, L / 2 * VS)
+
+
+# =========================================================================== helicopters
+def rotor(nblades, R, chord, hub):
+    N = 2 * R + 1
+    P = Solid(DGREY, SOOT, 0.04)
+    T = VGrid(N, 4, N, P)
+    c = R
+    h0, h1 = c - chord // 2, c - chord // 2 + chord
+    T.box(0, N, 1, 2, h0, h1)                                   # blades along x
+    if nblades == 4:
+        T.box(h0, h1, 1, 2, 0, N)                               # and along z
+    for x in list(range(0, 3)) + list(range(N - 3, N)):
+        for z in range(h0, h1):
+            T.set(x, 1, z, OD)
+    if nblades == 4:
+        for z in list(range(0, 3)) + list(range(N - 3, N)):
+            for x in range(h0, h1):
+                T.set(x, 1, z, OD)
+    T.box(c - hub, c + hub + 1, 0, 3, c - hub, c + hub + 1, STEEL)   # hub
+    T.box(c - 1, c + 2, 3, 4, c - 1, c + 2, SOOT)
+    return T, (c * VS + 0.5 * VS, 0, c * VS + 0.5 * VS)
+
+
+def apache():
+    random.seed(401)
+    P = Solid(OD, DGREY, 0.12)
+    W, Hh, L = 44, 36, 124
+    c = W // 2
+    H = VGrid(W, Hh, L, P)
+    MZ = 44
+    # nose sensors (TADS / PNVS)
+    H.ell(c + 0.5, 9, 4, 3.5, 3.5, 3.5, DGREY)
+    H.box(c - 2, c + 3, 8, 11, 0, 1, GLASS)
+    H.box(c - 1, c + 2, 13, 15, 3, 6, DGREY)
+    # tandem cockpit: gunner in front, pilot raised behind
+    for z in range(4, 34):
+        hw = min(4.5, 2.0 + (z - 4) * 0.35)
+        H.box(int(c - hw), int(c + hw + 1), 5, 12, z, z + 1)
+        top = 17 if z < 19 else 21
+        if z >= 6:
+            H.box(int(c - hw + 1), int(c + hw), 12, top, z, z + 1, GLASS if z % 7 else "paint")
+            H.box(int(c - hw + 1), int(c + hw), top, top + 1, z, z + 1)
+    # fuselage
+    for z in range(30, 66):
+        H.box(c - 5, c + 6, 5, 20, z, z + 1)
+    H.box(c - 3, c + 4, 20, 24, 34, 58)                          # rotor / gearbox housing
+    for s in (-1, 1):
+        cx = c + 0.5 + s * 8
+        H.cyl_z(cx, 18, 3.0, 34, 60, "paint")                    # engine nacelles
+        H.cyl_z(cx, 18, 2.0, 60, 63, SOOT)                       # exhaust
+        H.box(int(cx) - 1, int(cx) + 2, 18, 19, 32, 34, SOOT)    # intakes
+    # stub wings, pylons, Hellfire racks (outer), Hydra pods (inner)
+    H.box(2, W - 2, 13, 15, 38, 47)
+    H.box(2, 5, 13, 15, 38, 47, TEAM); H.box(W - 5, W - 2, 13, 15, 38, 47, TEAM)
+    for s in (-1, 1):
+        xi, xo = c + 0.5 + s * 10, c + 0.5 + s * 16.5
+        H.box(int(xi) - 1, int(xi) + 1, 10, 13, 40, 45, DGREY)
+        H.cyl_z(xi, 7.5, 2.4, 35, 52, "paint"); H.cyl_z(xi, 7.5, 2.0, 34, 35, SOOT)
+        H.box(int(xo) - 1, int(xo) + 1, 10, 13, 40, 45, DGREY)
+        for dx in (-2, 1):
+            for yy in (5, 8):
+                H.box(int(xo) + dx, int(xo) + dx + 1 + 1, yy, yy + 2, 37, 50, "paint")
+                H.box(int(xo) + dx, int(xo) + dx + 2, yy, yy + 2, 36, 37, SOOT)
+    # M230 chain gun under the chin
+    H.box(c - 2, c + 3, 2, 5, 21, 27, DGREY)
+    H.cyl_z(c + 0.5, 3.5, 0.7, 10, 22, SOOT)
+    # landing gear
+    for s in (-1, 1):
+        x = int(c + 0.5 + s * 9)
+        line3(H, (c + 0.5 + s * 4, 6, 30), (x + 0.5, 2, 30), 0.6, STEEL)
+        wheel_x(H, x - 1, x + 1, 2, 30, 2.0, 0.8)
+    line3(H, (c + 0.5, 12, 104), (c + 0.5, 2, 107), 0.6, STEEL)
+    wheel_x(H, c, c + 1, 1.5, 107, 1.6, 0.6)
+    # tail boom
+    for z in range(66, 112):
+        t = (z - 66) / 46.0
+        hw = 4.0 - 2.5 * t
+        y0 = int(8 + 5 * t); y1 = int(19 - 3 * t)
+        H.box(int(c + 0.5 - hw), int(c + 0.5 + hw), y0, y1, z, z + 1)
+    H.box(c - 3, c + 4, 12, 18, 80, 86, TEAM)
+    # fin, stabilator
+    for y in range(14, 35):
+        z0 = int(104 + (y - 14) * 0.45)
+        H.box(c - 1, c + 1, y, y + 1, z0, min(z0 + 10, L))
+    H.box(c - 12, c + 13, 11, 12, 110, 117)
+    H.box(c - 2, c + 1, 29, 32, 111, 115, DGREY)                 # tail rotor gearbox (left side)
+    H.box(c, c + 1, 24, 32, 103, 105, TEAM)
+    H.box(c - 1, c + 1, 24, 29, MZ - 1, MZ + 1, STEEL)           # mast
+    T, tpiv = rotor(4, 58, 4, 3)
+    write_vxt("apache", H, ((c + 0.5) * VS, 0, (MZ + 0.5) * VS), T, tpiv, (0, 28 * VS, 0),
+              ((c + 0.5) * VS, 3.5 * VS, 10 * VS), ((c - 2.4) * VS, 30.5 * VS, 113 * VS), 2.75, 7.75)
+
+
+def cobra():
+    random.seed(402)
+    P = Solid(OD, RU1, 0.1)
+    W, Hh, L = 28, 32, 112
+    c = W // 2
+    H = VGrid(W, Hh, L, P)
+    MZ = 46
+    for z in range(0, 10):                                       # pointed nose
+        hw = 1.0 + z * 0.3
+        H.box(int(c + 0.5 - hw), int(c + 0.5 + hw), 6, int(8 + z * 0.5), z, z + 1)
+    H.ell(c + 0.5, 4, 6, 2.3, 2.2, 2.3, DGREY)                   # chin turret
+    H.cyl_z(c + 0.5, 4, 0.8, 0, 6, SOOT)                         # M197 20 mm
+    for z in range(10, 62):
+        H.box(c - 3, c + 4, 5, 12, z, z + 1)
+    for z in range(10, 38):                                      # stepped tandem canopy
+        top = 17 if z < 23 else 20
+        H.box(c - 2, c + 3, 12, top, z, z + 1, GLASS if z % 6 else "paint")
+        H.box(c - 2, c + 3, top, top + 1, z, z + 1)
+    H.box(c - 3, c + 4, 12, 20, 38, 62)                          # engine "doghouse"
+    H.box(c - 2, c + 3, 14, 18, 62, 64, SOOT)
+    H.box(c - 4, c - 3, 14, 17, 40, 46, SOOT); H.box(c + 4, c + 5, 14, 17, 40, 46, SOOT)   # intakes
+    H.box(1, W - 1, 9, 11, 40, 48)                               # stub wings
+    H.box(1, 3, 9, 11, 40, 48, TEAM); H.box(W - 3, W - 1, 9, 11, 40, 48, TEAM)
+    for s in (-1, 1):
+        xi, xo = c + 0.5 + s * 6.5, c + 0.5 + s * 11
+        H.box(int(xi) - 1, int(xi) + 1, 7, 9, 42, 46, DGREY)
+        H.cyl_z(xi, 5, 2.0, 37, 51, "paint"); H.cyl_z(xi, 5, 1.6, 36, 37, SOOT)       # Hydra pod
+        H.box(int(xo) - 1, int(xo) + 1, 7, 9, 42, 46, DGREY)
+        for dx in (-2, 0):
+            for yy in (3, 5):
+                H.box(int(xo) + dx, int(xo) + dx + 2, yy, yy + 2, 38, 52, "paint")    # TOW tubes
+                H.box(int(xo) + dx, int(xo) + dx + 2, yy, yy + 2, 37, 38, SOOT)
+    for s in (-1, 1):                                            # skids
+        x = c + 0.5 + s * 6
+        line3(H, (x, 0.5, 20), (x, 0.5, 66), 0.6, DGREY)
+        line3(H, (x, 0.5, 20), (x, 2.5, 17), 0.6, DGREY)
+        for zz in (28, 56):
+            line3(H, (x, 0.5, zz), (c + 0.5 + s * 3, 5.5, zz), 0.6, STEEL)
+    for z in range(62, 104):                                     # tail boom
+        t = (z - 62) / 42.0
+        hw = 2.8 - 1.6 * t
+        H.box(int(c + 0.5 - hw), int(c + 0.5 + hw), int(9 + 3 * t), int(15 - 1 * t), z, z + 1)
+    H.box(c - 2, c + 3, 11, 15, 74, 79, TEAM)
+    H.box(c - 8, c + 9, 11, 12, 84, 90)                          # elevators
+    for y in range(12, 29):
+        z0 = int(97 + (y - 12) * 0.4)
+        H.box(c, c + 2, y, y + 1, z0, min(z0 + 8, L))
+    H.box(c - 2, c + 1, 22, 26, 101, 105, DGREY)                 # tail rotor gearbox (left)
+    H.box(c - 1, c + 1, 20, 24, MZ - 1, MZ + 1, STEEL)           # mast
+    T, tpiv = rotor(2, 58, 6, 4)
+    write_vxt("cobra", H, ((c + 0.5) * VS, 0, (MZ + 0.5) * VS), T, tpiv, (0, 24 * VS, 0),
+              ((c + 0.5) * VS, 4 * VS, 0.0), ((c - 2.4) * VS, 24 * VS, 103 * VS), 1.75, 7.0)
+
+
+gun75()
+m777()
+mortar("mortar60", 8, 12, 2.6, 9, 0.9, 501)
+mortar("mortar120", 12, 18, 4.2, 15, 1.6, 502)
+apache()
+cobra()
