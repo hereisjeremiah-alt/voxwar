@@ -1,6 +1,6 @@
 {
-  "build": 32,
+  "build": 33,
   "file": "VoxWar.zip",
-  "notes": "Experimental REALISTIC GUNS setting (Settings > gameplay): smooth Blender-made first-person gun models with reload animations; G36C, P90 and M32 now use iron sights; M14 EBR scope; no rounds shown in the S&W 500 cylinder.",
-  "version": "1.28.0"
+  "notes": "Smooth gun models are now permanent (pixel guns removed). Textures and baked shading on all guns. New RPG, P90 and Mosin reloads; separate M249 and M60 models; lower scopes; fixed pistol slides, SVD scope, Barrett hand; rounds back in the S&W 500 and M32; real calibre-sized shell casings.",
+  "version": "1.29.0"
 }
