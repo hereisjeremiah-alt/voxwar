@@ -1,6 +1,6 @@
 {
-  "build": 35,
+  "build": 36,
   "file": "VoxWar.zip",
-  "notes": "Battle music; Combat settings tab with presets; Improved hitboxes setting (debris, wreck pieces, ragdolls); spinning wheels; texture line/blotch fix and faster textures; fixed vehicle hatches/panels; bridge ramps; walking off edges; rocks pushed/broken by vehicles; leaf collision; trees snap to sticks under vehicles, sometimes leave logs; bodies flatten grass and dent snow; vehicle cannon range -40%.",
-  "version": "1.31.0"
+  "version": "1.32.0",
+  "notes": "New Scenario picker: map size (small to extra extra large), rivers, river forks, crossing rivers. FN FAL. Q/E lean, see your feet, footsteps. H slow motion (speed in settings). Gore stumps. Sun lens flare. Explosion light + glare. Real underwater distortion and murk. Command post (placeable objective, flag, Target Command Posts toggle). Sticky spawn pads, MMB delete, random troop/vehicle pads, enemies destroy pads. Experimental UI remake. Fixed walls showing inside windows."
 }
