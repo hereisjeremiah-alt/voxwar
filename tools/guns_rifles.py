@@ -693,93 +693,92 @@ def boltgun(name, kind):
 
 
 
-# ---------------------------------------------------------------- FN FAL (50.00, fixed stock, wood furniture)
+# ---------------------------------------------------------------- FN FAL (Belgian 50.00, black synthetic furniture)
+# laid out from the real rifle: 109 cm long, 53 cm barrel, trigger 62 cm behind the muzzle (the origin is above it)
 def fal():
     g = Gun("fal")
-    line = 5.2                                                                          # bore to sight line
-    rf, rr = -19.0, 9.5                                                                 # receiver front / rear
-    # upper receiver: tall machined body with the stepped flats, top cover over the carrier
-    g.side([(-3.4, rf), (1.6, rf), (2.2, rf + 3.0), (2.2, rr - 3.0), (1.7, rr), (-3.4, rr)], -1.45, 1.45, BLK)
-    g.box(-1.55, 1.55, -1.6, 0.4, rf + 2.0, rr - 1.0, BLK)                               # side flats (the machining step)
-    g.sub("box", -1.7, -1.5, -1.3, 0.1, rf + 3.0, rr - 2.0); g.sub("box", 1.5, 1.7, -1.3, 0.1, rf + 3.0, rr - 2.0)
-    g.cyl("z", 0, 1.9, 1.3, rf + 9.0, rr - 0.6, BLK, segs=40)                             # rounded top cover
-    g.sub("box", -2, 2, -1, 1.9, rf + 8.9, rr - 0.5)
-    for zz in (rf + 11.0, rf + 13.0, rf + 15.0): g.paint("box", -1.4, 1.4, 2.6, 2.8, zz, zz + 0.4, col=GRY)
-    g.sub("box", 1.0, 2.0, -0.6, 1.4, rf + 9.5, rf + 16.0)                              # ejection port (right)
-    g.box(1.2, 1.6, 1.4, 2.0, rf + 9.0, rf + 16.5, BLK)                                  # brass deflector lip
-    # lower receiver: magazine well with the front hook, trigger housing, the bolt release lever under the port
-    g.side([(-3.4, rf + 2.0), (-5.6, rf + 2.0), (-5.6, rr - 5.5), (-3.4, rr - 4.0)], -1.55, 1.55, BLK)
-    g.sub("box", -1.2, 1.2, -6.0, -2.8, rf + 3.4, rf + 12.4)                             # mag well
-    g.box(-1.6, 1.6, -6.4, -5.4, rf + 2.0, rf + 3.4, BLK)                                # front lip of the well
-    g.side([(-5.6, rf + 12.4), (-6.4, rf + 12.4), (-6.4, rf + 14.0), (-5.6, rf + 14.6)], -0.9, 0.9, STEEL)   # mag catch
-    g.box(-1.75, -1.55, -4.6, -3.8, rf + 13.6, rf + 16.0, STEEL)                          # bolt release (left)
-    g.cyl("x", -2.0, rf + 21.0, 0.6, -1.85, -1.55, STEEL)                                 # selector (left)
-    g.box(-1.9, -1.75, -2.4, -1.6, rf + 20.0, rf + 22.4, STEEL)
-    g.cyl("x", -4.4, rr - 6.5, 0.45, -1.7, 1.7, STEEL)                                    # takedown pin
-    # rear sight: folding aperture on the back of the receiver
-    # rear sight: a low sliding base on the top cover and a thin folding aperture leaf between two small ears
-    g.side([(2.2, rr - 4.6), (2.9, rr - 4.2), (2.9, rr - 0.8), (2.2, rr - 0.6)], -0.85, 0.85, BLK)
-    g.cyl("x", 3.1, rr - 2.0, 0.45, -0.95, 0.95, BLK, segs=24)                          # leaf hinge
-    g.side([(2.9, rr - 2.25), (line + 0.55, rr - 2.15), (line + 0.75, rr - 2.0), (line + 0.55, rr - 1.85), (2.9, rr - 1.75)], -0.62, 0.62, BLK)
-    g.sub("cyl", "z", 0, line, 0.45, rr - 3, rr - 1)                                     # the peep hole
-    for sx in (-1, 1):
-        g.side([(2.9, rr - 2.9), (line + 0.5, rr - 2.5), (line + 0.5, rr - 1.5), (2.9, rr - 1.1)], sx * 0.75, sx * 0.95, BLK)   # ears
-    # carry handle folded down on the left side
-    g.box(-2.0, -1.6, -0.4, 0.4, rf + 0.5, rf + 7.0, BLK)
-    g.box(-2.6, -2.0, -0.8, 0.8, rf + 1.0, rf + 6.5, BLK)
-    # barrel, gas block with the regulator, front sight tower, the long FAL flash hider
-    L = -64.0
-    g.cyl("z", 0, 0, 0.95, rf, L, BLK)
-    gb = -45.0
-    g.side([(-1.2, gb + 2.5), (3.8, gb + 2.0), (3.8, gb - 3.0), (-1.2, gb - 3.5)], -1.15, 1.15, BLK)   # gas block
-    g.cyl("z", 0, 3.0, 0.8, gb - 3.0, gb - 5.0, STEEL)                                    # gas plug / regulator
-    g.box(-1.0, 1.0, 2.6, 3.4, gb - 4.4, gb - 3.6, STEEL)                                 # regulator sleeve
-    g.cyl("z", 0, 3.0, 0.55, rf - 1.0, gb + 2.0, BLK)                                     # gas tube (under the handguard top)
-    fsb = L + 3.5
-    g.side([(-1.3, fsb + 2.0), (2.4, fsb + 1.4), (2.4, fsb - 1.4), (-1.3, fsb - 1.8)], -1.0, 1.0, BLK)   # front sight block
-    post(g, fsb, 2.4, line, BLK, ears=True)
-    g.cyl("z", 0, 0, 1.15, L, L - 9.0, BLK)                                               # long slotted flash hider
-    for kk in range(6): g.sub("box", -0.24, 0.24, -2, 2, L - 2.0, L - 8.4, rot=("z", kk * 1.0472))
-    g.sub("cyl", "z", 0, 0, 0.5, L - 10, L + 1)
-    g.cyl("z", 0, 0, 1.3, L + 0.6, L - 0.4, BLK)                                          # flash hider nut
-    # wooden handguard: two halves, round-bottomed, with the ventilation slots
-    g.side([(-1.0, rf - 0.2), (-3.3, rf - 1.2), (-3.5, rf - 6.0), (-3.3, gb + 5.0), (-1.0, gb + 3.0)], -2.0, 2.0, WOOD)
-    g.cyl("z", 0, -1.4, 2.05, rf - 1.0, gb + 3.6, WOOD, segs=40)
-    g.side([(0.0, rf - 0.2), (2.6, rf - 0.4), (3.0, gb + 4.0), (0.0, gb + 3.0)], -1.75, 1.75, WOOD)
-    g.sub("box", -1.0, 1.0, 2.9, 4.0, rf - 1, gb + 4)                                     # groove for the gas tube
-    for kk in range(5):
-        z0 = rf - 3.5 - kk * 4.0
-        g.sub("box", -2.6, 2.6, 0.6, 1.6, z0 - 1.6, z0)                                   # vent slots through both halves
-    g.box(-2.15, 2.15, -1.6, 1.6, rf - 1.0, rf + 0.2, STEEL)                             # handguard ferrule
-    # trigger guard + pistol grip (wood-coloured synthetic on the 50.00)
-    trigger_guard(g, -5.6, -8.0, rf + 14.6, rf + 20.8, BLK, hw=0.55)
-    g.box(-0.18, 0.18, -7.2, -5.6, rf + 18.0, rf + 18.6, STEEL)                          # trigger
-    pistol_grip(g, -5.6, -15.6, rf + 20.8, rf + 24.8, 0.34, WOOD, 1.45, grooves=True)
-    # fixed stock: long and straight, steel butt plate
-    g.side([(1.7, rr), (1.4, rr + 28.0), (-12.6, rr + 28.0), (-12.4, rr + 25.0), (-5.4, rr + 4.0), (-5.4, rr)], -1.95, 1.95, WOOD)
-    g.box(-2.05, 2.05, -12.8, 1.6, rr + 27.6, rr + 29.0, STEEL)                           # butt plate
-    g.cyl("x", -9.0, rr + 22.0, 0.55, -2.1, 2.1, STEEL)                                   # rear sling swivel
-    g.box(-0.4, 0.4, -3.8, -3.4, gb + 4.0, gb + 6.0, STEEL)                               # front swivel band
-    # charging handle on the LEFT, non-reciprocating: only the left hand moves it (bolt part)
+    line = 5.6                                                                          # bore to sight line
+    # ---- upper receiver: the tall machined box, rear end stepping down to the stock
+    g.side([(-2.6, -22.0), (1.9, -22.0), (2.6, -20.6), (2.6, 6.0), (1.9, 9.6), (-2.6, 9.6)], -1.55, 1.55, BLK)
+    for sx in (-1, 1):                                                                  # the long lightening flats down both sides
+        g.sub("box", sx * 1.42, sx * 1.7, -1.5, 0.5, -17.0, 3.5)
+    g.box(-1.35, 1.35, 2.6, 3.05, -11.0, 6.4, BLK)                                      # dust cover over the bolt
+    for k in range(5): g.paint("box", -1.45, 1.45, 2.95, 3.1, -9.0 + k * 1.6, -8.4 + k * 1.6, col=GRY)
+    g.sub("box", 0.85, 2.0, -0.7, 1.6, -13.0, -4.0)                                     # ejection port (right)
+    g.box(1.3, 1.75, 1.6, 2.15, -13.4, -3.6, BLK)                                       # brass deflector over it
+    g.cyl("x", -1.6, 7.4, 0.42, -1.75, 1.75, STEEL, segs=24)                            # takedown lever pin
+    # ---- lower receiver: magazine well with its front lip, trigger housing
+    g.side([(-2.6, -16.4), (-5.8, -16.4), (-5.8, -4.6), (-4.5, -3.2), (-4.5, 4.4), (-3.4, 8.6), (-2.6, 9.6)], -1.6, 1.6, BLK)
+    g.sub("box", -1.25, 1.25, -6.3, -2.7, -15.3, -5.3)                                   # mag well
+    g.box(-1.7, 1.7, -6.3, -5.6, -16.6, -15.0, BLK)                                     # front lip
+    g.side([(-5.8, -5.0), (-6.6, -5.0), (-6.6, -3.6), (-5.4, -3.2)], -0.8, 0.8, STEEL)  # mag catch paddle
+    g.box(-1.75, -1.6, -4.4, -3.6, -3.0, -0.6, STEEL)                                   # bolt release (left)
+    g.cyl("x", -1.8, 2.2, 0.62, -1.85, -1.6, STEEL, segs=24)                            # selector
+    g.side([(-1.8, 1.8), (-1.2, 1.6), (-0.6, 3.6), (-1.0, 3.9)], -1.95, -1.8, STEEL)
+    trigger_guard(g, -4.5, -7.6, -2.6, 3.8, BLK, hw=0.55)
+    g.side([(-4.5, -0.2), (-6.4, 0.4), (-6.6, 0.9), (-4.5, 0.6)], -0.2, 0.2, STEEL)     # trigger
+    pistol_grip(g, -4.5, -15.2, 3.6, 7.8, 0.33, POLY, 1.5, grooves=True)
+    # ---- stock: long and straight, the comb level with the receiver, steel butt plate
+    g.side([(2.0, 9.6), (1.4, 46.0), (-12.4, 46.0), (-12.2, 42.6), (-5.4, 15.0), (-3.4, 9.6)], -1.75, 1.75, POLY)
+    for sx in (-1, 1): g.sub("box", sx * 1.5, sx * 2.6, 0.4, 3.0, 12.0, 46.5, rot=("z", sx * 0.6), pivot=(sx * 1.75, 1.7, 0))   # rounded comb (chamfered top edges)
+    g.box(-2.0, 2.0, -12.6, 1.6, 46.0, 47.3, STEEL)                                     # butt plate
+    g.side([(1.0, 46.0), (-11.6, 46.0), (-11.6, 46.6), (1.0, 46.6)], -2.05, 2.05, GRY)
+    g.cyl("x", -9.6, 41.0, 0.5, -2.0, 2.0, STEEL, segs=20)                              # rear sling swivel
+    g.box(-0.35, 0.35, -11.2, -9.6, 39.6, 42.4, STEEL)
+    # ---- barrel, gas block, gas plug sticking forward, front sight on top, long slotted flash hider
+    g.cyl("z", 0, 0, 0.95, -22.0, -55.0, BLK)
+    gb0, gb1 = -49.5, -45.0
+    g.side([(-1.3, gb1), (3.3, gb1 - 0.4), (3.3, gb0), (-1.3, gb0)], -1.15, 1.15, BLK)   # gas block
+    g.cyl("z", 0, 2.6, 0.8, gb0, gb0 - 4.2, STEEL, segs=28)                             # gas plug
+    g.cyl("z", 0, 2.6, 0.95, gb0 - 0.2, gb0 - 1.4, GRY, segs=28)                        # regulator sleeve
+    g.box(-0.3, 0.3, -2.0, -1.3, gb0 + 0.6, gb1 - 0.6, STEEL)                           # bayonet lug
+    fs = (gb0 + gb1) * 0.5
+    g.side([(3.3, fs + 1.4), (3.9, fs + 1.0), (3.9, fs - 1.0), (3.3, fs - 1.4)], -1.0, 1.0, BLK)
+    post(g, fs, 3.9, line, BLK, ears=True)
+    g.cyl("z", 0, 0, 1.2, -55.0, -62.0, BLK)                                            # flash hider
+    for kk in range(6): g.sub("box", -0.22, 0.22, -2, 2, -60.8, -56.2, rot=("z", kk * 1.0472))
+    g.sub("cyl", "z", 0, 0, 0.5, -63, -54)
+    g.cyl("z", 0, 0, 1.35, -54.4, -55.4, BLK)                                           # its locking nut
+    # ---- handguard: black synthetic, rounded, with the row of vents along both sides
+    g.section([(-2.1, -2.5), (2.1, -2.5), (2.35, -1.3), (2.35, 1.5), (1.8, 2.55), (-1.8, 2.55), (-2.35, 1.5), (-2.35, -1.3)], -44.6, -22.4, POLY)
+    for k in range(7):
+        z0 = -42.6 + k * 2.75
+        for sx in (-1, 1): g.sub("box", sx * 1.75, sx * 2.7, -0.5, 1.1, z0, z0 + 1.5)    # vents (pockets, the barrel shows dark inside)
+    g.sub("box", -1.0, 1.0, 1.9, 3.0, -45, -22)                                         # top channel (gas tube)
+    g.cyl("z", 0, 2.35, 0.55, -44.6, -22.4, BLK, segs=20)                               # gas tube
+    g.section([(-2.4, -2.7), (2.4, -2.7), (2.55, -1.3), (2.55, 1.6), (2.0, 2.7), (-2.0, 2.7), (-2.55, 1.6), (-2.55, -1.3)], -45.4, -44.6, STEEL)   # front band
+    g.paint("box", -2.5, 2.5, -2.6, -2.4, -44.6, -22.4, col=GRY)                         # seam line under it
+    g.cyl("x", -2.9, -33.0, 0.45, -1.3, 1.3, STEEL, segs=20)                            # front sling swivel
+    # ---- carry handle, folded down along the left side of the receiver
+    g.box(-2.05, -1.6, -0.9, 1.5, -20.6, -12.0, BLK)
+    g.sub("box", -2.2, -1.4, -0.3, 0.9, -19.6, -13.0)
+    g.cyl("y", -1.82, -20.9, 0.45, -1.0, 1.6, STEEL, segs=16)                           # its hinge
+    # ---- rear sight: sliding base on the dust cover, a thin aperture leaf between two ears
+    g.box(-0.95, 0.95, 3.05, 3.6, 5.0, 8.6, BLK)
+    g.side([(3.6, 7.0), (line + 0.85, 7.1), (line + 0.85, 7.5), (3.6, 7.6)], -0.62, 0.62, BLK)
+    g.sub("cyl", "z", 0, line, 0.45, 6, 9)
+    for sx in (-1, 1): g.side([(3.6, 6.2), (line + 0.6, 6.6), (line + 0.6, 8.2), (3.6, 8.6)], sx * 0.8, sx * 1.0, BLK)
+    # ---- charging handle on the LEFT, non-reciprocating: only the left hand moves it (bolt part)
     g.part = "bolt"
-    g.box(-2.0, -1.45, 0.0, 0.9, rf + 2.0, rf + 6.0, STEEL)
-    g.side([(0.0, rf + 2.0), (0.9, rf + 2.0), (0.9, rf + 3.4), (0.0, rf + 3.4)], -3.8, -1.9, STEEL)   # the folding knob, out to the side
-    g.cyl("x", 0.45, rf + 2.7, 0.62, -4.4, -3.6, STEEL)
-    # bolt carrier seen in the port: slams back on every shot, locks back on the empty mag (extra part)
+    g.box(-2.0, -1.5, -0.1, 0.9, -21.0, -17.0, STEEL)
+    g.side([(0.0, -20.8), (0.9, -20.8), (0.9, -19.6), (0.0, -19.6)], -3.6, -1.95, STEEL)   # folding knob out to the side
+    g.cyl("x", 0.45, -20.2, 0.58, -4.1, -3.5, STEEL, segs=20)
+    # ---- bolt carrier seen in the port: slams back on every shot, locks back on the empty mag (extra part)
     g.part = "extra"
-    g.box(0.6, 1.25, -0.4, 1.2, rf + 9.0, rf + 17.0, STEEL)
-    g.box(1.25, 1.4, 0.0, 0.8, rf + 11.0, rf + 14.5, GRY)                                 # extractor
-    # 20-round steel magazine (front hook, rocked in)
+    g.box(0.55, 1.2, -0.5, 1.3, -12.8, -4.2, STEEL)
+    g.box(1.2, 1.3, 0.1, 0.7, -10.8, -8.4, GRY)                                         # extractor
+    # ---- 20-round steel magazine, raked slightly forward (front hook, rocked in)
     g.part = "mag"
-    g.box(-1.15, 1.15, -12.0, -3.4, rf + 3.5, rf + 12.3, BLK, rot=("x", -0.06), pivot=(0, -3.4, rf + 8.0))
-    for kk in range(4): g.paint("box", -1.25, 1.25, -11.0 + kk * 1.9, -10.4 + kk * 1.9, rf + 3.3, rf + 12.5, col=GRY)   # pressed ribs
-    g.box(-1.35, 1.35, -12.8, -12.0, rf + 3.2, rf + 12.7, BLK)                            # floor plate
-    g.box(-0.8, 0.8, -3.4, -2.8, rf + 4.0, rf + 11.6, BRASS)                              # the top round
-    g.meta = dict(line=line, rear_z=rr - 2.0, eye=16, sight="iron", front_z=fsb, style="mag", anim="fal", hold_open=True,
+    piv = (0, -3.0, -10.3)
+    g.box(-1.15, 1.15, -16.8, -2.9, -15.0, -5.6, BLK, rot=("x", -0.06), pivot=piv)
+    for k in range(5): g.paint("box", -1.25, 1.25, -15.0 + k * 2.4, -14.4 + k * 2.4, -15.2, -5.4, col=GRY, rot=("x", -0.06), pivot=piv)
+    g.box(-1.35, 1.35, -17.6, -16.7, -15.3, -5.3, BLK, rot=("x", -0.06), pivot=piv)    # floor plate
+    g.box(-0.8, 0.8, -2.9, -2.4, -14.2, -6.4, BRASS)                                    # the top round
+    g.meta = dict(line=line, rear_z=7.3, eye=13, sight="iron", front_z=fs, style="mag", anim="fal", hold_open=True,
                   cycle="carrier", carrier_axis=[0, 0, 1], carrier_travel=6.0, extra_pivot=[0, 0, 0],
-                  eject=[1.8, 0.8, rf + 12.5], eject_dir=[1.0, 0.5, 0.1], eject_kind="rifle",
-                  grip_r=[0, -10.0, rf + 24.0], grip_l=[0, -2.8, rf - 10.0], mag_pivot=[0, -3.6, rf + 7.5],
-                  bolt_pivot=[0, 0, 0], bolt_axis=[0, 0, 1], bolt_travel=7.0, bolt_hand=[-3.9, 0.5, rf + 2.7], muzzle=[0, 0, L - 9.5])
+                  eject=[1.7, 0.9, -8.5], eject_dir=[1.0, 0.5, 0.1], eject_kind="rifle",
+                  grip_r=[0, -10.5, 5.6], grip_l=[0, -2.6, -32.0], mag_pivot=[0, -3.0, -10.3],
+                  bolt_pivot=[0, 0, 0], bolt_axis=[0, 0, 1], bolt_travel=7.0, bolt_hand=[-3.8, 0.45, -20.2], muzzle=[0, 0, -62.5])
     return g
 
 RIFLES = {

@@ -599,8 +599,8 @@ def weapon_grid(kind):
         g.box(-0.026, 0.026, 0.315, 0.325, 0.105, 0.15, LENS)
         g.box(-0.012, 0.012, 0.05, 0.07, 0.07, 0.10, METAL_L); g.box(-0.012, 0.012, 0.20, 0.22, 0.07, 0.10, METAL_L)
         grips = {"GripR": (0, -0.01, -0.07), "GripL": (0, 0.34, -0.03), "Muzzle": (0, 0.77, 0.02)}
-    elif kind == "fal":  # FN FAL: wood furniture, tall receiver, long flash hider, iron sights
-        WOOD = (0.45, 0.26, 0.12); BLK = (0.08, 0.08, 0.085)
+    elif kind == "fal":  # FN FAL 50.00: black synthetic furniture, tall receiver, long flash hider, iron sights
+        WOOD = (0.17, 0.17, 0.18); BLK = (0.08, 0.08, 0.085)
         g.box(-0.022, 0.022, -0.06, 0.24, -0.035, 0.055, BLK)            # receiver
         g.box(-0.018, 0.018, 0.0, 0.20, 0.055, 0.07, METAL)              # top cover
         g.box(-0.012, 0.012, -0.05, -0.02, 0.055, 0.085, BLK)            # rear aperture
