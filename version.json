@@ -1,6 +1,6 @@
 {
-  "build": 33,
+  "build": 34,
   "file": "VoxWar.zip",
-  "notes": "Smooth gun models are now permanent (pixel guns removed). Textures and baked shading on all guns. New RPG, P90 and Mosin reloads; separate M249 and M60 models; lower scopes; fixed pistol slides, SVD scope, Barrett hand; rounds back in the S&W 500 and M32; real calibre-sized shell casings.",
-  "version": "1.29.0"
+  "notes": "New EXPERIMENTAL settings tab: 2K material textures made in Blender for grass, dirt/sand, rock, snow, tree bark, leaves, pine needles, moss, concrete, stone walls, wood, sandbags/canvas and metal, each with its own on/off switch. Troops and vehicles are untouched.",
+  "version": "1.30.0"
 }
