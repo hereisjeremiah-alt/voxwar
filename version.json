@@ -1,6 +1,6 @@
 {
-  "build": 34,
+  "build": 35,
   "file": "VoxWar.zip",
-  "notes": "New EXPERIMENTAL settings tab: 2K material textures made in Blender for grass, dirt/sand, rock, snow, tree bark, leaves, pine needles, moss, concrete, stone walls, wood, sandbags/canvas and metal, each with its own on/off switch. Troops and vehicles are untouched.",
-  "version": "1.30.0"
+  "notes": "Battle music; Combat settings tab with presets; Improved hitboxes setting (debris, wreck pieces, ragdolls); spinning wheels; texture line/blotch fix and faster textures; fixed vehicle hatches/panels; bridge ramps; walking off edges; rocks pushed/broken by vehicles; leaf collision; trees snap to sticks under vehicles, sometimes leave logs; bodies flatten grass and dent snow; vehicle cannon range -40%.",
+  "version": "1.31.0"
 }
