@@ -1,6 +1,6 @@
 {
-  "build": 31,
+  "build": 32,
   "file": "VoxWar.zip",
-  "notes": "Iron sights on every gun except snipers/DMRs, clean scope models, floating pixels removed, revolver rounds removed, barrels kept intact, M32 stock fixed.",
-  "version": "1.27.1"
+  "notes": "Experimental REALISTIC GUNS setting (Settings > gameplay): smooth Blender-made first-person gun models with reload animations; G36C, P90 and M32 now use iron sights; M14 EBR scope; no rounds shown in the S&W 500 cylinder.",
+  "version": "1.28.0"
 }
