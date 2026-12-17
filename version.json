@@ -1,6 +1,6 @@
 {
-  "build": 50,
+  "build": 51,
   "file": "VoxWar.zip",
-  "version": "1.46.0",
-  "notes": "Full-quality music + ambience fetched once in the background (original recordings); artillery and mortars: whole piece swings round, longer range, fire more readily, player-controllable with a landing-point sight; heli rockets/missiles launch clear and can't hit you; brighter heli tracers, tracers glow in the gun camera."
+  "version": "1.47.0",
+  "notes": "AH-6 Little Bird, Mi-24 Hind, Mi-28 Havoc, Ka-52 Alligator; no vehicle limit; glowing artillery/cannon shells with bloom; voxel culling (far objects merged voxels, setting + distance); War Thunder style reticle for all ground vehicles + RMB zoom for vehicles and stationary guns; helicopter HUD reticle with rocket impact predictor; full-quality audio swaps in as soon as it downloads, master limiter removed; settings backup so audio settings survive updates; clearer troop limit bar; Phalanx sensor cam removed."
 }
