@@ -1,6 +1,6 @@
 {
-  "build": 46,
+  "build": 47,
   "file": "VoxWar.zip",
-  "version": "1.42.0",
-  "notes": "Phalanx rebuilt to train like the real one (mount yaws, gun elevates between the arms), bare spinning barrels, red tracers, RMB sensor camera, camera offset; AA aim fixed; ZU-23 on a cruciform base; no rotor whine; no scanlines in gun cams; vehicles and helicopters take damage ramming structures; heli gun hits buildings harder; pause band lines flare out and fade."
+  "version": "1.43.0",
+  "notes": "Phalanx rebuilt (platform + pylons yaw, dome and gun elevate together), sensor cam at the EO sensor; command post armies (defense/attack, choose size); troop limit slider; heli collisions plough instead of bouncing, ground/mountain impacts, better blade strikes; heli guns do area damage; AA deadlier + accurate, tougher vs helicopters; world frozen in main menu; gentler loading; chimneys fixed; batched trees get wind + textures; no legs in first person; heavier body shredding with parts that split off."
 }
