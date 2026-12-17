@@ -1,6 +1,6 @@
 {
-  "build": 47,
+  "build": 48,
   "file": "VoxWar.zip",
-  "version": "1.43.0",
-  "notes": "Phalanx rebuilt (platform + pylons yaw, dome and gun elevate together), sensor cam at the EO sensor; command post armies (defense/attack, choose size); troop limit slider; heli collisions plough instead of bouncing, ground/mountain impacts, better blade strikes; heli guns do area damage; AA deadlier + accurate, tougher vs helicopters; world frozen in main menu; gentler loading; chimneys fixed; batched trees get wind + textures; no legs in first person; heavier body shredding with parts that split off."
+  "version": "1.44.0",
+  "notes": "8 gun emplacements (.50 cal, 20mm, GAU-8, 75/120/155/203/400mm); select + move troops/vehicles (Ctrl add, double-click same weapon); Shift+RMB mass delete brush; AA/emplacement sight shows where rounds land; calm music with crossfade + always-on now-playing tag; blades snap off, real ram damage both ways; troops detour round water, player can wade in; AA range -60%, ground vehicle range -60%."
 }
