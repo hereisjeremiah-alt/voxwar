@@ -1,6 +1,6 @@
 {
-  "build": 49,
+  "build": 50,
   "file": "VoxWar.zip",
-  "version": "1.45.0",
-  "notes": "Two-crosshair aiming for all stationary guns (gun laid exactly onto your sight); stationary guns upright on concrete platforms, never slide; heavy emplacements much tougher; AA no longer shoots projectiles; map options: tree/building density + Realistic World (plains, big hills, real forests, towns/cities); grass streamed around the camera (XXL memory fix); gentler loading; music limiter, no clicks/loud jumps, battle music stops at main menu; rotor damage index bug fixed."
+  "version": "1.46.0",
+  "notes": "Full-quality music + ambience fetched once in the background (original recordings); artillery and mortars: whole piece swings round, longer range, fire more readily, player-controllable with a landing-point sight; heli rockets/missiles launch clear and can't hit you; brighter heli tracers, tracers glow in the gun camera."
 }
