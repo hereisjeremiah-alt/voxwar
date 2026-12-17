@@ -123,6 +123,33 @@ def mortar(name, W, L, plate_r, tube_len, tube_r, seed):
 
 
 # =========================================================================== helicopters
+def canopy(H, cx, z0, z1, y0, hgt, hw, frames=(), frame_v="paint"):
+    """rounded glass bubble: elliptical cross-sections, a raked windscreen up front and a short taper at the back,
+    with framing ribs at the given z (and along the sill)"""
+    for z in range(z0, z1):
+        t = (z - z0 + 0.5) / max(1, z1 - z0)
+        rise = min(1.0, t / 0.38) ** 0.8
+        tail = 1.0 - max(0.0, (t - 0.82) / 0.18) * 0.45
+        h = hgt * rise * tail
+        w = hw * (0.55 + 0.45 * min(1.0, t / 0.3)) * (1.0 - max(0.0, (t - 0.85) / 0.15) * 0.3)
+        if h < 0.6:
+            continue
+        rib = z in frames
+        for y in range(y0, y0 + int(math.ceil(h))):
+            u = (y - y0 + 0.5) / h
+            if u > 1.0:
+                continue
+            half = w * math.sqrt(max(0.0, 1.0 - u * u))
+            for x in range(int(math.floor(cx - half)), int(math.ceil(cx + half))):
+                if abs(x + 0.5 - cx) > half + 0.25:
+                    continue
+                edge = abs(x + 0.5 - cx) > half - 0.9 and u < 0.25
+                H.set(x, y, z, frame_v if (rib or y == y0 or edge) else GLASS)
+        # spine down the middle of the roof
+        top = y0 + int(math.ceil(h)) - 1
+        H.set(int(cx), top, z, frame_v if t > 0.3 else GLASS)
+
+
 def rotor(nblades, R, chord, hub):
     N = 2 * R + 1
     P = Solid(DGREY, SOOT, 0.04)
@@ -157,12 +184,10 @@ def apache():
     H.box(c - 1, c + 2, 13, 15, 3, 6, DGREY)
     # tandem cockpit: gunner in front, pilot raised behind
     for z in range(4, 34):
-        hw = min(4.5, 2.0 + (z - 4) * 0.35)
-        H.box(int(c - hw), int(c + hw + 1), 5, 12, z, z + 1)
-        top = 17 if z < 19 else 21
-        if z >= 6:
-            H.box(int(c - hw + 1), int(c + hw), 12, top, z, z + 1, GLASS if z % 7 else "paint")
-            H.box(int(c - hw + 1), int(c + hw), top, top + 1, z, z + 1)
+        hw = min(5.0, 2.0 + (z - 4) * 0.4)
+        H.box(int(c + 0.5 - hw), int(c + 0.5 + hw), 5, 12, z, z + 1)
+    canopy(H, c + 0.5, 5, 21, 12, 5.5, 4.2, frames=(12, 20))          # gunner (front, lower)
+    canopy(H, c + 0.5, 17, 35, 12, 9.0, 4.6, frames=(25, 34))         # pilot (raised behind)
     # fuselage
     for z in range(30, 66):
         H.box(c - 5, c + 6, 5, 20, z, z + 1)
@@ -222,19 +247,19 @@ def cobra():
     H = VGrid(W, Hh, L, P)
     MZ = 46
     for z in range(0, 10):                                       # pointed nose
-        hw = 1.0 + z * 0.3
-        H.box(int(c + 0.5 - hw), int(c + 0.5 + hw), 6, int(8 + z * 0.5), z, z + 1)
+        hw = 1.4 + z * 0.4
+        H.box(int(c + 0.5 - hw), int(c + 0.5 + hw), 5, int(8 + z * 0.5), z, z + 1)
     H.ell(c + 0.5, 4, 6, 2.3, 2.2, 2.3, DGREY)                   # chin turret
     H.cyl_z(c + 0.5, 4, 0.8, 0, 6, SOOT)                         # M197 20 mm
-    for z in range(10, 62):
-        H.box(c - 3, c + 4, 5, 12, z, z + 1)
-    for z in range(10, 38):                                      # stepped tandem canopy
-        top = 17 if z < 23 else 20
-        H.box(c - 2, c + 3, 12, top, z, z + 1, GLASS if z % 6 else "paint")
-        H.box(c - 2, c + 3, top, top + 1, z, z + 1)
-    H.box(c - 3, c + 4, 12, 20, 38, 62)                          # engine "doghouse"
+    for z in range(10, 62):                                      # fuselage: a touch wider, rounded belly
+        H.box(c - 4, c + 5, 6, 12, z, z + 1)
+        H.box(c - 3, c + 4, 5, 6, z, z + 1)
+    canopy(H, c + 0.5, 9, 25, 12, 5.5, 3.6, frames=(16, 24))          # front seat
+    canopy(H, c + 0.5, 21, 40, 12, 8.5, 3.9, frames=(28, 39))         # rear seat, raised
+    H.box(c - 3, c + 4, 12, 19, 39, 62)                          # engine "doghouse"
+    H.box(c - 2, c + 3, 19, 20, 42, 58)
     H.box(c - 2, c + 3, 14, 18, 62, 64, SOOT)
-    H.box(c - 4, c - 3, 14, 17, 40, 46, SOOT); H.box(c + 4, c + 5, 14, 17, 40, 46, SOOT)   # intakes
+    H.box(c - 4, c - 3, 13, 17, 40, 46, SOOT); H.box(c + 4, c + 5, 13, 17, 40, 46, SOOT)   # intakes
     H.box(1, W - 1, 9, 11, 40, 48)                               # stub wings
     H.box(1, 3, 9, 11, 40, 48, TEAM); H.box(W - 3, W - 1, 9, 11, 40, 48, TEAM)
     for s in (-1, 1):
@@ -254,7 +279,7 @@ def cobra():
             line3(H, (x, 0.5, zz), (c + 0.5 + s * 3, 5.5, zz), 0.6, STEEL)
     for z in range(62, 104):                                     # tail boom
         t = (z - 62) / 42.0
-        hw = 2.8 - 1.6 * t
+        hw = 3.4 - 2.0 * t
         H.box(int(c + 0.5 - hw), int(c + 0.5 + hw), int(9 + 3 * t), int(15 - 1 * t), z, z + 1)
     H.box(c - 2, c + 3, 11, 15, 74, 79, TEAM)
     H.box(c - 8, c + 9, 11, 12, 84, 90)                          # elevators

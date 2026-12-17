@@ -1,6 +1,6 @@
 {
-  "build": 42,
+  "build": 43,
   "file": "VoxWar.zip",
-  "version": "1.38.0",
-  "notes": "Loading screen video re-recorded at full 1080p (downloads once, ~55 MB, separate from the game). New 1080p start-up art. Loading no longer freezes the video: terrain is made on a worker thread and the rest of the world is built a few milliseconds per frame."
+  "version": "1.39.0",
+  "notes": "Troops: smooth turning (no spinning on detours), straight lanes onto/off bridges. Attack / Defense mode per team. Shift+click artillery: 6-round salvo. Disintegration setting. Guns and mortars fire proper arcs. Helicopter canopies remade, wider Cobra; rotors and tail rotors fall off when their mounts are shot away."
 }
