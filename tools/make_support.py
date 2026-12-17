@@ -299,3 +299,109 @@ mortar("mortar60", 8, 12, 2.6, 9, 0.9, 501)
 mortar("mortar120", 12, 18, 4.2, 15, 1.6, 502)
 apache()
 cobra()
+
+
+# =========================================================================== anti-air
+CONC, CONC2, CONCD, WHITE = 35, 36, 37, 38
+
+
+def cyl_y(G, cx, cz, r, y0, y1, v):
+    for y in range(y0, y1):
+        for z in range(int(cz - r) - 1, int(cz + r) + 2):
+            for x in range(int(cx - r) - 1, int(cx + r) + 2):
+                if (x + 0.5 - cx) ** 2 + (z + 0.5 - cz) ** 2 <= r * r:
+                    G.set(x, y, z, v)
+
+
+def cyl_x(G, cy, cz, r, x0, x1, v):
+    for x in range(x0, x1):
+        for y in range(int(cy - r) - 1, int(cy + r) + 2):
+            for z in range(int(cz - r) - 1, int(cz + r) + 2):
+                if (y + 0.5 - cy) ** 2 + (z + 0.5 - cz) ** 2 <= r * r:
+                    G.set(x, y, z, v)
+
+
+def ciws():
+    """Phalanx-style CIWS on a cast concrete stand. Turret = the whole elevating mount (gun, drum, radar dome),
+    pivoting about its trunnion drum, so it tilts naturally."""
+    random.seed(601)
+    P = Solid(CONC, CONC2, 0.25)
+    W, L = 24, 24
+    H = VGrid(W, 18, L, P)
+    H.box(0, W, 0, 8, 0, L)                                       # plinth
+    H.box(1, W - 1, 8, 10, 1, L - 1)                              # chamfered top
+    for x in range(0, W, 6):
+        H.box(x, x + 1, 1, 7, 0, 1, CONCD); H.box(x, x + 1, 1, 7, L - 1, L, CONCD)   # form-work lines
+    H.box(4, 8, 10, 11, 4, 8, CONCD); H.box(16, 20, 10, 11, 16, 20, CONCD)          # anchor bolts
+    cyl_y(H, 12, 12, 5.0, 10, 13, DGREY)                          # base ring
+    cyl_y(H, 12, 12, 3.6, 13, 17, STEEL)                          # pedestal up to the trunnion drum
+    H.box(10, 14, 2, 6, 0, 1, TEAM)
+    T = VGrid(14, 20, 34, Solid(WHITE, CONC, 0.05))
+    RX, RY, RZ = 7, 5, 20
+    cyl_x(T, RY, RZ, 4.0, 1, 13, DGREY)                           # trunnion drum
+    T.ell(7, 12.5, 24, 5.0, 6.5, 6.0, "paint")                    # radar dome
+    T.box(2, 12, 7, 9, 19, 29, "paint")                           # dome base
+    T.box(4, 10, 2, 8, 9, 21, DGREY)                              # gun body
+    T.box(3, 11, 0, 4, 18, 27, STEEL)                             # ammo drum
+    T.cyl_z(RX, RY, 1.9, 0, 10, DGREY)                            # six-barrel cluster
+    T.cyl_z(RX, RY, 2.2, 0, 2, SOOT)                              # muzzle clamp
+    T.box(2, 3, 11, 14, 22, 26, TEAM); T.box(11, 12, 11, 14, 22, 26, TEAM)
+    write_vxt("ciws", H, (W / 2 * VS, 0, L / 2 * VS), T, (RX * VS, RY * VS, RZ * VS), (0, (17 + 4) * VS, 0),
+              (RX * VS, RY * VS, 0), (RX * VS, RY * VS, 0), W / 2 * VS, L / 2 * VS)
+
+
+def zu23():
+    """twin 23 mm autocannon on its towed mount: the guns + cradle elevate about the trunnion; seats on the base"""
+    random.seed(602)
+    P = Solid(OD, RU2, 0.15)
+    W, L = 18, 36
+    H = VGrid(W, 12, L, P)
+    H.box(2, W - 2, 1, 3, 4, L - 4)                               # platform
+    for (x, z) in ((1, 3), (W - 3, 3), (W // 2 - 1, L - 3)):
+        H.box(x, x + 2, 0, 1, z, z + 2, DGREY)                    # levelling jacks
+    wheel_x(H, 0, 2, 3, 18, 2.6, 1.0); wheel_x(H, W - 2, W, 3, 18, 2.6, 1.0)
+    H.box(6, 12, 3, 6, 14, 22, "paint")                           # traversing base
+    H.box(2, 6, 3, 6, 22, 26, "paint"); H.box(2, 6, 6, 10, 26, 27, "paint")          # gunner seats + backs
+    H.box(12, 16, 3, 6, 22, 26, "paint"); H.box(12, 16, 6, 10, 26, 27, "paint")
+    H.box(7, 11, 1, 2, 30, 31, TEAM)
+    T = VGrid(16, 11, 44, P)
+    RX, RY, RZ = 8, 4, 30
+    T.box(3, 13, 1, 7, 24, 36)                                    # cradle / receivers
+    for bx in (5.0, 11.0):
+        T.cyl_z(bx, RY, 0.85, 0, 26, DGREY)                       # barrels
+        T.cyl_z(bx, RY, 1.2, 0, 2, SOOT)                          # flash hiders
+        T.box(int(bx) - 2, int(bx) + 1, 7, 10, 25, 32, DGREY)     # box magazines
+    T.box(7, 9, 7, 10, 33, 36, GLASS)                             # sight
+    T.box(3, 4, 2, 5, 28, 34, TEAM); T.box(12, 13, 2, 5, 28, 34, TEAM)
+    write_vxt("zu23", H, (W / 2 * VS, 0, L / 2 * VS), T, (RX * VS, RY * VS, RZ * VS), (0, 9 * VS, (18 - L / 2) * VS),
+              (5.0 * VS, RY * VS, 0), (11.0 * VS, RY * VS, 0), W / 2 * VS, L / 2 * VS)
+
+
+def flak88():
+    """88 mm flak on its cruciform carriage: barrel, recuperator and breech elevate about the trunnion"""
+    random.seed(603)
+    P = Solid(DGREY, OD, 0.2)
+    W, L = 40, 40
+    H = VGrid(W, 14, L, P)
+    H.box(0, W, 0, 2, 18, 22); H.box(18, 22, 0, 2, 0, L)          # cruciform outriggers
+    for (x, z) in ((0, 17), (W - 3, 17), (17, 0), (17, L - 3)):
+        H.box(x, x + 3, 0, 1, z, z + 6 if z in (17,) else z + 3, STEEL)
+    cyl_y(H, 20, 20, 5.0, 2, 5, "paint")                          # traverse ring
+    cyl_y(H, 20, 20, 3.8, 5, 13, "paint")                         # pedestal
+    H.box(15, 25, 4, 5, 13, 15, TEAM)
+    T = VGrid(16, 13, 54, P)
+    RX, RY, RZ = 8, 6, 38
+    T.box(3, 13, 2, 10, 32, 46)                                   # cradle + trunnion blocks
+    cyl_x(T, RY, RZ, 2.2, 1, 15, DGREY)
+    T.cyl_z(RX, RY, 1.15, 0, 46, DGREY)                           # barrel
+    T.cyl_z(RX, RY, 1.5, 0, 2, SOOT)
+    T.cyl_z(RX, RY + 3.0, 0.9, 12, 44, "paint")                   # recuperator over the barrel
+    T.box(4, 12, 3, 9, 46, 54, STEEL)                             # breech
+    T.box(3, 4, 4, 8, 36, 44, TEAM); T.box(12, 13, 4, 8, 36, 44, TEAM)
+    write_vxt("flak88", H, (W / 2 * VS, 0, L / 2 * VS), T, (RX * VS, RY * VS, RZ * VS), (0, 17 * VS, 0),
+              (RX * VS, RY * VS, 0), (RX * VS, RY * VS, 0), W / 2 * VS, L / 2 * VS)
+
+
+ciws()
+zu23()
+flak88()

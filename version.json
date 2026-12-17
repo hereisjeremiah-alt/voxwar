@@ -1,6 +1,6 @@
 {
-  "build": 43,
+  "build": 44,
   "file": "VoxWar.zip",
-  "version": "1.39.0",
-  "notes": "Troops: smooth turning (no spinning on detours), straight lanes onto/off bridges. Attack / Defense mode per team. Shift+click artillery: 6-round salvo. Disintegration setting. Guns and mortars fire proper arcs. Helicopter canopies remade, wider Cobra; rotors and tail rotors fall off when their mounts are shot away."
+  "version": "1.40.0",
+  "notes": "Fly helicopters (SHIFT up, CTRL down, LMB gun, RMB rockets, MMB missile). Anti-air: Phalanx CIWS, ZU-23-2, 88 mm flak (all controllable). Two new combat tracks + now-playing tag with live equaliser. Graphics presets, shadow quality, anti-aliasing. Pause band melts into the hex frame. Bodies on the ground can be shot apart. Red-block stumps. Artillery scatter grows with range; guns never share a target. Command post: mast/flag seated, falls apart in big slabs. Troops stand and fight (no backing off), strafe and step back while firing. Cursor hidden with nothing selected / UI hidden. Shorter helicopter ranges."
 }
