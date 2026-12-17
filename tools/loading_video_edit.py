@@ -4,7 +4,8 @@ import cv2, numpy as np, json, subprocess, sys, os
 from PIL import Image, ImageDraw, ImageFont
 
 FPS = 45
-W, H = 960, 540
+W, H = 1920, 1080
+K = W / 960.0
 BPM = 103.4
 BEAT = 60.0 / BPM
 NBARS = 10
@@ -111,16 +112,16 @@ vign3 = cv2.merge([vign, vign, vign])
 # title card
 title = Image.new("RGBA", (W, H), (0, 0, 0, 0))
 d = ImageDraw.Draw(title)
-f1 = ImageFont.truetype(FONT, 118)
-f2 = ImageFont.truetype(FONT, 22)
+f1 = ImageFont.truetype(FONT, int(118 * K))
+f2 = ImageFont.truetype(FONT, int(22 * K))
 tw = d.textlength("VOXWAR", font=f1)
-d.text(((W - tw) / 2 + 4, 172 + 4), "VOXWAR", font=f1, fill=(0, 0, 0, 200))
-d.text(((W - tw) / 2, 172), "VOXWAR", font=f1, fill=(255, 255, 255, 255))
+d.text(((W - tw) / 2 + 4 * K, (172 + 4) * K), "VOXWAR", font=f1, fill=(0, 0, 0, 200))
+d.text(((W - tw) / 2, 172 * K), "VOXWAR", font=f1, fill=(255, 255, 255, 255))
 sub = "RED  VS  BLUE  BATTLE  SANDBOX"
 sw = d.textlength(sub, font=f2)
-d.text(((W - sw) / 2, 318), sub, font=f2, fill=(220, 228, 240, 230))
-d.rectangle([(W - tw) / 2, 302, (W - tw) / 2 + tw * 0.5, 306], fill=(255, 64, 48, 255))
-d.rectangle([(W - tw) / 2 + tw * 0.5, 302, (W + tw) / 2, 306], fill=(64, 128, 255, 255))
+d.text(((W - sw) / 2, 318 * K), sub, font=f2, fill=(220, 228, 240, 230))
+d.rectangle([(W - tw) / 2, 302 * K, (W - tw) / 2 + tw * 0.5, 306 * K], fill=(255, 64, 48, 255))
+d.rectangle([(W - tw) / 2 + tw * 0.5, 302 * K, (W + tw) / 2, 306 * K], fill=(64, 128, 255, 255))
 title = np.array(title)
 t_rgb = cv2.cvtColor(title[:, :, :3], cv2.COLOR_RGB2BGR).astype(np.float32)
 t_a = (title[:, :, 3:4].astype(np.float32) / 255.0)
@@ -134,7 +135,7 @@ for run, f0, L, vf0, beats, let in segs:
             big.append(vf0 + f - f0)
 
 ff = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
-                       "-c:v", "libtheora", "-b:v", "1750k", "-g", "90", OUT], stdin=subprocess.PIPE)
+                       "-c:v", "libtheora", "-b:v", "20000k", "-g", "90", OUT], stdin=subprocess.PIPE)
 prev = None
 rng = np.random.default_rng(7)
 for run, f0, L, vf0, beats, let in segs:
@@ -154,14 +155,14 @@ for run, f0, L, vf0, beats, let in segs:
         for bf in big:
             if 0 <= vf - bf < 18:
                 k = np.exp(-(vf - bf) / 6.0)
-                sx += rng.uniform(-1, 1) * 9 * k; sy += rng.uniform(-1, 1) * 7 * k
+                sx += rng.uniform(-1, 1) * 9 * K * k; sy += rng.uniform(-1, 1) * 7 * K * k
                 amp += 0.03 * k
         s = 1.0 + amp
         M = np.array([[s, 0, (1 - s) * W / 2 + sx], [0, s, (1 - s) * H / 2 + sy]], np.float32)
         img = cv2.warpAffine(img, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
         # chromatic split on downbeats
         if bi % 4 == 0 and tb < 0.12:
-            o = int(round(6 * (1 - tb / 0.12)))
+            o = int(round(6 * K * (1 - tb / 0.12)))
             if o > 0:
                 b_, g_, r_ = cv2.split(img)
                 r_ = np.roll(r_, o, axis=1); b_ = np.roll(b_, -o, axis=1)
@@ -178,18 +179,18 @@ for run, f0, L, vf0, beats, let in segs:
         last_bar = beat_frames[(NBARS - 1) * 4]
         if vf >= last_bar:
             k = min(1.0, (vf - last_bar) / 10.0)
-            blur = cv2.GaussianBlur(imgf, (0, 0), 6)
+            blur = cv2.GaussianBlur(imgf, (0, 0), 6 * K)
             imgf = imgf * (1 - k * 0.8) + blur * (k * 0.8) * 0.55
             ta = t_a * k
             jitter = 0
             if (vf - last_bar) < 14 or (vf - last_bar) % 26 < 2:
-                jitter = int(rng.integers(-6, 7))
+                jitter = int(rng.integers(-6, 7) * K)
             tr = np.roll(t_rgb, jitter, axis=1); tav = np.roll(ta, jitter, axis=1)
             imgf = imgf * (1 - tav) + tr * tav
             if TOTAL - vf < 9:
                 imgf *= (TOTAL - vf) / 9.0
         # letterbox
-        imgf[:34] = 0; imgf[-34:] = 0
+        imgf[:int(34 * K)] = 0; imgf[-int(34 * K):] = 0
         out = np.clip(imgf, 0, 255).astype(np.uint8)
         ff.stdin.write(out.tobytes())
         prev = out
