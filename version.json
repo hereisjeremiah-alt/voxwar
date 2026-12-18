@@ -1,6 +1,6 @@
 {
-  "build": 52,
+  "build": 53,
   "file": "VoxWar.zip",
-  "version": "1.48.0",
-  "notes": "Fixed white screen when controlling units (HUD shader failed to compile). Rebuilt Mi-24, Mi-28 and Ka-52 models: rounded bodies, joined stepped canopies, wheels on struts, attached stabilisers, single Ka-52 fin, wings clear of the Mi-24 windows."
+  "version": "1.49.0",
+  "notes": "Alt+RMB mass delete (camera stays still). Mi-24 canopy plate removed. New troops: cluster and swarm rocket launchers, AP and AT mines. New vehicles: MRAP .50 and twin 20mm, M270 MRL, SAM launcher. One Fire Support menu: 75/155/400/800mm, precision missile, 30mm strafe, AP/AT mine missiles. Heli rocket sight no longer locks on your own helicopter. Longer Abrams barrel. Realistic grass setting. Roof hits no longer crater the ground. Rotor clicking fixed."
 }
