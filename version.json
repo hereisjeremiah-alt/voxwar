@@ -1,6 +1,6 @@
 {
-  "build": 53,
+  "build": 54,
   "file": "VoxWar.zip",
-  "version": "1.49.0",
-  "notes": "Alt+RMB mass delete (camera stays still). Mi-24 canopy plate removed. New troops: cluster and swarm rocket launchers, AP and AT mines. New vehicles: MRAP .50 and twin 20mm, M270 MRL, SAM launcher. One Fire Support menu: 75/155/400/800mm, precision missile, 30mm strafe, AP/AT mine missiles. Heli rocket sight no longer locks on your own helicopter. Longer Abrams barrel. Realistic grass setting. Roof hits no longer crater the ground. Rotor clicking fixed."
+  "version": "1.50.0",
+  "notes": "Nothing falls off models at the first hit (SAM tubes, heli pods, all support models welded). Called-in artillery wrecks buildings much harder; 800mm levels blocks. Explosions form to walls/slopes and make a ball in the air. MRL spreads its ripple over an area, 20 s reload. Cluster rocket: optic sight, bursts over 2+ soldiers. Rockets fly where you aim. Ctrl+drag wall lines on a grid. Slim troop limit bar. Fire support button always opens the menu, NONE option. New player structures: helipad, tents, barracks, hangar, staging pads, containers, floodlights, berms, every building type. CLEAR removes troop/vehicle debris. Fixed destroyed buildings reappearing at a distance (LOD)."
 }
