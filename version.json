@@ -1,6 +1,6 @@
 {
-  "build": 54,
+  "build": 55,
   "file": "VoxWar.zip",
-  "version": "1.50.0",
-  "notes": "Nothing falls off models at the first hit (SAM tubes, heli pods, all support models welded). Called-in artillery wrecks buildings much harder; 800mm levels blocks. Explosions form to walls/slopes and make a ball in the air. MRL spreads its ripple over an area, 20 s reload. Cluster rocket: optic sight, bursts over 2+ soldiers. Rockets fly where you aim. Ctrl+drag wall lines on a grid. Slim troop limit bar. Fire support button always opens the menu, NONE option. New player structures: helipad, tents, barracks, hangar, staging pads, containers, floodlights, berms, every building type. CLEAR removes troop/vehicle debris. Fixed destroyed buildings reappearing at a distance (LOD)."
+  "version": "1.51.0",
+  "notes": "Engage range setting (Combat tab) for every unit except artillery. Bigger, easier-to-see mines. Terrain editor on the right: raise/lower/flatten/smooth, paint ground type, remove/grow grass, plant trees/pines/bushes/rocks, clear them. Front line (top right): red/blue line wall to wall + Generate Equal Army. Collapsible terrain editor and command bar with smooth slides, menus pop in. Bar corner arcs removed, troop limit bar solid, animated red/blue top HUD lettering."
 }
