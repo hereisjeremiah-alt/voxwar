@@ -1,6 +1,6 @@
 {
-  "build": 56,
+  "build": 57,
   "file": "VoxWar.zip",
-  "version": "1.52.0",
-  "notes": "Distance blur setting (Graphics): far-away things go soft like Teardown, with sliders for how blurry and where it starts."
+  "version": "1.53.0",
+  "notes": "Raising/lowering terrain keeps natural ground cover (no grass on steep or snowy peaks) and lifts trees, rocks and buildings with it; much stronger brush. Every panel collapses with arrow tabs (command bar, terrain editor, loadout, music player); closing one drops its selection. DESELECT ALL button. Head bob setting with amount slider. Build structures on any slope. Fixed the stray panel in the main menu, front line menu overlapping the terrain editor, front line button position, troop limit box removed."
 }
